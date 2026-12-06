@@ -10,6 +10,7 @@ import type {
   HttpAttackKind,
   HudMetric,
   NonceStatus,
+  ReadingMode,
   RevocationAxis,
   RiskMode,
 } from '../types/aineb';
@@ -21,10 +22,14 @@ import {
   formatEffectLabel,
   selectRecommendedBpfMapProfile,
 } from '../utils/ainebMath';
+import { getEasyLabExplanation } from '../data/easyModeData';
 import { IsometricStage } from './IsometricStage';
+import { ReadingModeToggle } from './ReadingModeToggle';
 
 interface AinebLabViewProps {
   isDark: boolean;
+  readingMode: ReadingMode;
+  onChangeReadingMode: (mode: ReadingMode) => void;
 }
 
 const DEFAULT_INPUT: GateSimulationInput = {
@@ -155,7 +160,11 @@ const PRESETS: ScenarioPreset[] = [
   },
 ];
 
-export const AinebLabView: React.FC<AinebLabViewProps> = ({ isDark }) => {
+export const AinebLabView: React.FC<AinebLabViewProps> = ({
+  isDark,
+  readingMode,
+  onChangeReadingMode,
+}) => {
   const [input, setInput] = useState<GateSimulationInput>(DEFAULT_INPUT);
   const [activePresetId, setActivePresetId] = useState<string>('clean-read');
   const [paused, setPaused] = useState(false);
@@ -163,6 +172,7 @@ export const AinebLabView: React.FC<AinebLabViewProps> = ({ isDark }) => {
   const [activeFlows, setActiveFlows] = useState<number>(24_000);
 
   const result = useMemo(() => evaluateAinebGate(input), [input]);
+  const easyVerdict = useMemo(() => getEasyLabExplanation(result), [result]);
   const livePayload = useMemo(
     () => encodeCanaryPayload(input.canarySecret, input.canaryEncoding),
     [input.canarySecret, input.canaryEncoding]
@@ -429,17 +439,26 @@ export const AinebLabView: React.FC<AinebLabViewProps> = ({ isDark }) => {
               Costorah AINEB Security Gate Simulator
             </h1>
             <p className="text-sm text-[var(--muted)] mt-1 max-w-3xl">
-              Trigger real Phases 7–10 scenarios — strict HTTP smuggling (400/408), delegation forgery (T14), cross-gateway PoP replay (T16), G9 connection binding, RA rollback &amp; 300 ms stale fencing, default-deny 404 routing, lethal-trifecta taint, and encoded canary leaks.
+              {readingMode === 'easy'
+                ? 'Click any scenario below to test what happens when an AI agent behaves normally, tries to leak a secret, gets tricked by a website, or uses a fake badge — and see the gate respond in plain English.'
+                : 'Trigger real Phases 7–10 scenarios — strict HTTP smuggling (400/408), delegation forgery (T14), cross-gateway PoP replay (T16), G9 connection binding, RA rollback & 300 ms stale fencing, default-deny 404 routing, lethal-trifecta taint, and encoded canary leaks.'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleReset}
-            className="tactile-btn self-start lg:self-auto inline-flex items-center gap-1.5 rounded-lg bg-[var(--surface-elevated)] px-3.5 py-2 font-mono-tech text-xs font-semibold text-[var(--ink)] whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Reset scenario</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0">
+            <ReadingModeToggle
+              readingMode={readingMode}
+              onChange={onChangeReadingMode}
+              compact
+            />
+            <button
+              type="button"
+              onClick={handleReset}
+              className="tactile-btn inline-flex items-center gap-1.5 rounded-lg bg-[var(--surface-elevated)] px-3.5 py-2 font-mono-tech text-xs font-semibold text-[var(--ink)] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Reset scenario</span>
+            </button>
+          </div>
         </div>
 
         {/* One-Click Attack & Containment Presets */}
@@ -487,7 +506,9 @@ export const AinebLabView: React.FC<AinebLabViewProps> = ({ isDark }) => {
                 {result.narrowDecayed && ' · Narrow decayed to Open (>=300s)'}
               </div>
               <p className="text-xs text-[var(--ink-2)] mt-0.5 leading-snug">
-                {result.decisionSummary}
+                {readingMode === 'easy'
+                  ? `${easyVerdict.headline} — ${easyVerdict.plainEnglish}`
+                  : result.decisionSummary}
               </p>
             </div>
           </div>

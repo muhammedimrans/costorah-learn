@@ -3,6 +3,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Compass,
   FileText,
   Folder,
   X,
@@ -16,6 +17,7 @@ interface CourseSidebarProps {
   completedSlugs: string[];
   progress: CourseProgressSummary;
   onSelectLesson: (slug: string) => void;
+  onOpenOverview: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -26,6 +28,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
   completedSlugs,
   progress,
   onSelectLesson,
+  onOpenOverview,
   mobileOpen,
   onCloseMobile,
 }) => {
@@ -72,6 +75,18 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
         aria-label="Course curriculum"
         className="flex-1 overflow-y-auto px-2.5 py-2.5 space-y-1.5"
       >
+        <button
+          type="button"
+          onClick={() => {
+            onOpenOverview();
+            onCloseMobile();
+          }}
+          className="mb-2 flex w-full items-center gap-2 rounded-lg border border-[var(--line-strong)] bg-[var(--sheet)] px-2.5 py-2 text-left font-mono-tech text-[12px] font-semibold text-[var(--ink)] hover:border-[var(--ink)] transition-colors cursor-pointer"
+        >
+          <Compass className="h-3.5 w-3.5 shrink-0 text-[var(--green-3)]" aria-hidden="true" />
+          <span className="truncate">00. Project Introduction</span>
+        </button>
+
         {modules.map((mod) => {
           const isOpen = openModules[mod.id] ?? false;
           const modCompleted = mod.lessons.filter((l) =>

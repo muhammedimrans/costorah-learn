@@ -7,35 +7,41 @@ import {
   getNextLesson,
 } from './data/courseData';
 import { CHEATSHEET_CARDS } from './data/cheatsheetsData';
-import type { AppMode, SearchItem } from './types/aineb';
+import { EASY_LESSONS } from './data/easyModeData';
+import type { AppMode, ReadingMode, SearchItem } from './types/aineb';
 import { calculateCourseProgress } from './utils/ainebMath';
 import { CourseSidebar } from './components/CourseSidebar';
 import { IsometricStage } from './components/IsometricStage';
 import { StepTimeline } from './components/StepTimeline';
 import { GuideRail } from './components/GuideRail';
+import { OverviewView } from './components/OverviewView';
 import { AinebLabView } from './components/AinebLabView';
 import { CheatsheetsView } from './components/CheatsheetsView';
 import { BlueprintSpecView, type BlueprintTab } from './components/BlueprintSpecView';
+import { ReadingModeToggle } from './components/ReadingModeToggle';
 import { SearchModal } from './components/SearchModal';
 
 const STORAGE_PROGRESS_KEY = 'costorah-aineb-completed-v1';
 const STORAGE_THEME_KEY = 'costorah-aineb-theme-v1';
+const STORAGE_READING_MODE_KEY = 'costorah-aineb-reading-mode-v1';
 
-function parseHashRoute(): { slug: string; stepIndex: number } {
+function parseHashRoute(): { initialMode: AppMode; slug: string; stepIndex: number } {
   const raw = window.location.hash.replace(/^#\/?/, '').trim();
-  if (!raw) return { slug: ALL_LESSONS[0].slug, stepIndex: 0 };
+  if (!raw || raw === 'overview') {
+    return { initialMode: 'overview', slug: ALL_LESSONS[0].slug, stepIndex: 0 };
+  }
   const [slugPart, stepPart] = raw.split('/');
   const lesson = findLessonBySlug(slugPart);
   const parsedStep = Number.parseInt(stepPart ?? '1', 10);
   const stepIndex = Number.isFinite(parsedStep)
     ? Math.max(0, Math.min(lesson.steps.length - 1, parsedStep - 1))
     : 0;
-  return { slug: lesson.slug, stepIndex };
+  return { initialMode: 'learn', slug: lesson.slug, stepIndex };
 }
 
 export default function App() {
   const initialRoute = useMemo(() => parseHashRoute(), []);
-  const [mode, setMode] = useState<AppMode>('learn');
+  const [mode, setMode] = useState<AppMode>(initialRoute.initialMode);
   const [activeSlug, setActiveSlug] = useState<string>(initialRoute.slug);
   const [stepIndex, setStepIndex] = useState<number>(initialRoute.stepIndex);
   const [paused, setPaused] = useState(false);
@@ -43,6 +49,15 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [blueprintTab, setBlueprintTab] = useState<BlueprintTab>('evidence');
+  const [readingMode, setReadingMode] = useState<ReadingMode>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_READING_MODE_KEY);
+      if (saved === 'easy' || saved === 'technical') return saved;
+    } catch {
+      // Ignore storage access errors
+    }
+    return 'easy';
+  });
 
   const [completedSlugs, setCompletedSlugs] = useState<string[]>(() => {
     try {
@@ -101,9 +116,23 @@ export default function App() {
     [completedSlugs]
   );
 
-  // Sync hash URL for deep linking (#/<slug>/<step>)
+  // Persist Easy / Technical reading mode
   useEffect(() => {
-    if (mode === 'learn') {
+    try {
+      localStorage.setItem(STORAGE_READING_MODE_KEY, readingMode);
+    } catch {
+      // Ignore
+    }
+  }, [readingMode]);
+
+  // Sync hash URL for deep linking (#/overview or #/<slug>/<step>)
+  useEffect(() => {
+    if (mode === 'overview') {
+      if (window.location.hash && window.location.hash !== '#/overview') {
+        window.history.replaceState(null, '', '#/overview');
+      }
+      document.title = 'Overview · Costorah AINEB';
+    } else if (mode === 'learn') {
       const targetHash = `#/${activeLesson.slug}/${safeStepIndex + 1}`;
       if (window.location.hash !== targetHash) {
         window.history.replaceState(null, '', targetHash);
@@ -230,6 +259,14 @@ export default function App() {
         targetMode: 'cheatsheets',
       });
     }
+    items.unshift({
+      id: 'project-overview',
+      type: 'spec',
+      title: 'Project Introduction & Overview (Easy & Technical Modes)',
+      subtitle: 'What Costorah AINEB does, why it exists, what security threats it stops, and where/how to use it',
+      meta: 'Start Here · Overview',
+      targetMode: 'overview',
+    });
     items.push(
       {
         id: 'lab-sim',
@@ -281,11 +318,12 @@ export default function App() {
     }
   };
 
-  const navItems: Array<{ id: AppMode; label: string }> = [
-    { id: 'learn', label: 'Learn' },
-    { id: 'lab', label: 'AINEB Lab' },
-    { id: 'cheatsheets', label: 'Cheatsheets' },
-    { id: 'blueprint', label: 'Evidence & Spec' },
+  const navItems: Array<{ id: AppMode; label: string; mobileLabel: string }> = [
+    { id: 'overview', label: 'Overview', mobileLabel: 'Overview' },
+    { id: 'learn', label: 'Learn', mobileLabel: 'Learn' },
+    { id: 'lab', label: 'AINEB Lab', mobileLabel: 'Lab' },
+    { id: 'cheatsheets', label: 'Cheatsheets', mobileLabel: 'Sheets' },
+    { id: 'blueprint', label: 'Evidence & Spec', mobileLabel: 'Spec' },
   ];
 
   return (
@@ -305,10 +343,10 @@ export default function App() {
             </button>
           )}
           <a
-            href="#/why-containment-beats-detection/1"
+            href="#/overview"
             onClick={(e) => {
               e.preventDefault();
-              handleSelectLesson(ALL_LESSONS[0].slug, 0);
+              setMode('overview');
             }}
             className="inline-flex items-center gap-2 font-display text-lg font-extrabold tracking-tight text-[var(--ink)] whitespace-nowrap shrink-0"
           >
@@ -398,10 +436,10 @@ export default function App() {
         </div>
       </header>
 
-      {/* Mobile Full-Width Section Switcher (< md) so all 4 tabs stay crisp at 390px */}
+      {/* Mobile Full-Width Section Switcher (< md) so all 5 tabs stay crisp at 390px */}
       <nav
         aria-label="Primary sections mobile"
-        className="md:hidden flex items-center justify-between gap-1 border-b border-[var(--line)] bg-[var(--paper)] px-3 py-2 overflow-x-auto"
+        className="md:hidden flex items-center justify-between gap-1 border-b border-[var(--line)] bg-[var(--paper)] px-2.5 py-2"
       >
         {navItems.map((item) => {
           const active = mode === item.id;
@@ -409,15 +447,16 @@ export default function App() {
             <button
               key={`mobile-${item.id}`}
               type="button"
+              aria-label={item.label}
               aria-current={active ? 'page' : undefined}
               onClick={() => setMode(item.id)}
-              className={`flex-1 rounded-lg px-2 py-1.5 font-mono-tech text-[11px] font-semibold text-center transition-all whitespace-nowrap cursor-pointer ${
+              className={`flex-1 rounded-lg px-1.5 py-1.5 font-mono-tech text-[11px] font-semibold text-center transition-all whitespace-nowrap cursor-pointer ${
                 active
                   ? 'bg-[var(--green)] text-[var(--ink)] border-[1.4px] border-[var(--ink)] shadow-[1px_1.5px_0_var(--drop)]'
                   : 'text-[var(--ink-2)] hover:text-[var(--ink)] border border-transparent'
               }`}
             >
-              {item.label}
+              {item.mobileLabel}
             </button>
           );
         })}
@@ -432,6 +471,7 @@ export default function App() {
             completedSlugs={completedSlugs}
             progress={progress}
             onSelectLesson={(slug) => handleSelectLesson(slug, 0)}
+            onOpenOverview={() => setMode('overview')}
             mobileOpen={mobileNavOpen}
             onCloseMobile={() => setMobileNavOpen(false)}
           />
@@ -442,19 +482,26 @@ export default function App() {
               aria-label="Interactive lesson stage"
               className="sheet-surface flex-1 min-w-0 rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5 lg:overflow-y-auto"
             >
-              {/* Lesson Header with clean unboxed metadata */}
-              <div className="flex flex-col gap-1">
+              {/* Lesson Header with clean unboxed metadata + Easy/Technical Switcher */}
+              <div className="flex flex-col gap-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 font-mono-tech text-[11.5px] text-[var(--muted)]">
                   <span>
                     {activeLesson.moduleNumber}. {activeLesson.moduleTitle} / Lesson{' '}
                     {activeLesson.lessonIndexInModule} of {activeLesson.totalInModule}
                   </span>
-                  <div className="flex items-center gap-2">
-                    <span>{activeLesson.durationMin} min</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{activeLesson.level}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{activeLesson.steps.length} steps</span>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="flex items-center gap-2">
+                      <span>{activeLesson.durationMin} min</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{activeLesson.level}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{activeLesson.steps.length} steps</span>
+                    </div>
+                    <ReadingModeToggle
+                      readingMode={readingMode}
+                      onChange={setReadingMode}
+                      compact
+                    />
                   </div>
                 </div>
 
@@ -462,7 +509,9 @@ export default function App() {
                   {activeLesson.title}
                 </h1>
                 <p className="text-[13.5px] text-[var(--muted)] leading-snug">
-                  {activeLesson.subtitle}
+                  {readingMode === 'easy' && EASY_LESSONS[activeLesson.slug]?.subtitle
+                    ? EASY_LESSONS[activeLesson.slug].subtitle
+                    : activeLesson.subtitle}
                 </p>
               </div>
 
@@ -495,6 +544,7 @@ export default function App() {
               step={activeStep}
               stepIndex={safeStepIndex}
               totalSteps={activeLesson.steps.length}
+              readingMode={readingMode}
               nextLessonTitle={nextLesson?.title}
               onPrev={handlePrevStep}
               onNext={handleNextStep}
@@ -503,7 +553,27 @@ export default function App() {
         </div>
       ) : (
         <main className="flex-1 overflow-y-auto">
-          {mode === 'lab' && <AinebLabView isDark={isDark} />}
+          {mode === 'overview' && (
+            <OverviewView
+              modules={COURSE_MODULES}
+              readingMode={readingMode}
+              onChangeReadingMode={setReadingMode}
+              onStartLesson={(slug) => handleSelectLesson(slug, 0)}
+              onOpenLab={() => setMode('lab')}
+              onOpenEvidence={() => {
+                setBlueprintTab('evidence');
+                setMode('blueprint');
+              }}
+              isDark={isDark}
+            />
+          )}
+          {mode === 'lab' && (
+            <AinebLabView
+              isDark={isDark}
+              readingMode={readingMode}
+              onChangeReadingMode={setReadingMode}
+            />
+          )}
           {mode === 'cheatsheets' && <CheatsheetsView />}
           {mode === 'blueprint' && (
             <BlueprintSpecView key={blueprintTab} initialTab={blueprintTab} />

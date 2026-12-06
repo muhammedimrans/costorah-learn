@@ -11,6 +11,12 @@ import {
   filterSearchItems,
   selectRecommendedBpfMapProfile,
 } from './ainebMath.ts';
+import { ALL_LESSONS, COURSE_MODULES } from '../data/courseData.ts';
+import {
+  EASY_LESSONS,
+  EASY_MODULE_SUMMARIES,
+  getEasyLabExplanation,
+} from '../data/easyModeData.ts';
 import type { CourseModule, GateSimulationInput, SearchItem } from '../types/aineb.ts';
 
 function baseGateInput(overrides: Partial<GateSimulationInput> = {}): GateSimulationInput {
@@ -207,4 +213,37 @@ test('calculateCourseProgress and filterSearchItems stay deterministic', () => {
   assert.equal(filterSearchItems(items, 'aineb-gateway phase 10').length, 1);
   assert.equal(filterSearchItems(items, 'postcard ed25519').length, 1);
   assert.equal(filterSearchItems(items, 'nonexistent-xyz').length, 0);
+});
+
+test('Easy Mode provides 100% coverage for all modules, lessons, steps, and Lab verdicts', () => {
+  for (const mod of COURSE_MODULES) {
+    const summary = EASY_MODULE_SUMMARIES[mod.id];
+    assert.ok(summary, `missing easy module summary for ${mod.id}`);
+    assert.ok(summary.easyBlurb.length > 20);
+    assert.ok(summary.techBlurb.length > 20);
+  }
+
+  for (const lesson of ALL_LESSONS) {
+    const easy = EASY_LESSONS[lesson.slug];
+    assert.ok(easy, `missing easy lesson for ${lesson.slug}`);
+    assert.equal(
+      easy.objectives.length,
+      lesson.objectives.length,
+      `objective count mismatch for ${lesson.slug}`
+    );
+    for (const step of lesson.steps) {
+      const easyStep = easy.steps[step.number];
+      assert.ok(easyStep, `missing easy step ${step.number} for ${lesson.slug}`);
+      assert.ok(easyStep.analogy.length > 15);
+      assert.ok(easyStep.paragraphs.length >= 2);
+      assert.ok(easyStep.takeaway.length > 10);
+    }
+  }
+
+  const allowRes = evaluateAinebGate(baseGateInput());
+  const sinkRes = evaluateAinebGate(baseGateInput({ canaryEncoding: 'raw' }));
+  const smuggleRes = evaluateAinebGate(baseGateInput({ httpAttack: 'cl_te_smuggle' }));
+  assert.ok(getEasyLabExplanation(allowRes).headline.includes('Safe'));
+  assert.ok(getEasyLabExplanation(sinkRes).headline.includes('Honeypot'));
+  assert.ok(getEasyLabExplanation(smuggleRes).headline.includes('HTTP'));
 });

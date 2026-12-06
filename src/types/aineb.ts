@@ -1,4 +1,6 @@
-export type AppMode = 'learn' | 'lab' | 'cheatsheets' | 'blueprint';
+export type AppMode = 'overview' | 'learn' | 'lab' | 'cheatsheets' | 'blueprint';
+
+export type ReadingMode = 'easy' | 'technical';
 
 export type NodeKind =
   | 'laptop'

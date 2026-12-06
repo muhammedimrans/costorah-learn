@@ -668,7 +668,7 @@ export const IsometricStage: React.FC<IsometricStageProps> = ({
             return (
               <div
                 key={`${stepKey}-${metric.id}`}
-                className={`sm:flex-1 sm:min-w-[82px] sm:max-w-[148px] rounded-lg border border-[var(--line-strong)] bg-[var(--surface-elevated)]/92 px-2 py-1.5 backdrop-blur-[2px] ${
+                className={`sm:flex-1 sm:min-w-[76px] sm:max-w-[152px] rounded-lg border border-[var(--line-strong)] bg-[var(--surface-elevated)]/92 px-2 py-1.5 backdrop-blur-[2px] ${
                   metric.changed ? 'animate-chip-flash' : ''
                 }`}
               >
@@ -676,7 +676,7 @@ export const IsometricStage: React.FC<IsometricStageProps> = ({
                   {metric.label}
                 </div>
                 <div
-                  className={`font-mono-tech text-[12.5px] font-bold leading-snug mt-0.5 truncate animate-value-in ${valueColor}`}
+                  className={`font-mono-tech text-[12px] font-bold leading-snug mt-0.5 truncate animate-value-in ${valueColor}`}
                 >
                   {metric.value}
                 </div>
