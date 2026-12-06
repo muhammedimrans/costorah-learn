@@ -118,9 +118,9 @@ const TONE_PALETTE_DARK: Record<
 };
 
 const PACKET_COLORS: Record<PacketKind, { fill: string; stroke: string }> = {
-  inference: { fill: '#e8834d', stroke: '#1d1b18' },
-  telemetry: { fill: '#7fc278', stroke: '#1d1b18' },
-  guardrail: { fill: '#e3ae3c', stroke: '#1d1b18' },
+  request: { fill: '#e8834d', stroke: '#1d1b18' },
+  control: { fill: '#7fc278', stroke: '#1d1b18' },
+  alert: { fill: '#e3ae3c', stroke: '#1d1b18' },
 };
 
 function computeEdgePath(from: DiagramNode, to: DiagramNode, curveOffset = 0): {
@@ -161,12 +161,13 @@ function computeEdgePath(from: DiagramNode, to: DiagramNode, curveOffset = 0): {
 
 function NodeGlyph({ kind, stroke }: { kind: DiagramNode['kind']; stroke: string }) {
   switch (kind) {
-    case 'sdk':
+    case 'agent':
       return (
         <g stroke={stroke} strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round">
-          <polyline points="-7,-2 -11,2 -7,6" />
-          <polyline points="7,-2 11,2 7,6" />
-          <line x1="2" y1="-4" x2="-2" y2="8" />
+          <rect x="-9" y="-6" width="18" height="12" rx="3" />
+          <circle cx="-3.5" cy="0" r="1.4" fill={stroke} />
+          <circle cx="3.5" cy="0" r="1.4" fill={stroke} />
+          <line x1="0" y1="-6" x2="0" y2="-10" />
         </g>
       );
     case 'gateway':
@@ -178,7 +179,35 @@ function NodeGlyph({ kind, stroke }: { kind: DiagramNode['kind']; stroke: string
           <circle cx="-6" cy="4.8" r="1" fill={stroke} />
         </g>
       );
-    case 'normalizer':
+    case 'identity':
+      return (
+        <g stroke={stroke} strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="-4" cy="0" r="4.5" />
+          <line x1="0.5" y1="0" x2="10" y2="0" />
+          <line x1="6.5" y1="0" x2="6.5" y2="3.5" />
+          <line x1="9.5" y1="0" x2="9.5" y2="3.5" />
+        </g>
+      );
+    case 'nonce':
+      return (
+        <g stroke={stroke} strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="0" cy="0" r="8" />
+          <polyline points="0,-4.5 0,0.5 3.5,2.5" />
+        </g>
+      );
+    case 'ebpf':
+      return (
+        <g stroke={stroke} strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="-6.5" y="-6.5" width="13" height="13" rx="2" />
+          <line x1="-10" y1="-3" x2="-6.5" y2="-3" />
+          <line x1="-10" y1="3" x2="-6.5" y2="3" />
+          <line x1="6.5" y1="-3" x2="10" y2="-3" />
+          <line x1="6.5" y1="3" x2="10" y2="3" />
+          <line x1="-3" y1="-10" x2="-3" y2="-6.5" />
+          <line x1="3" y1="-10" x2="3" y2="-6.5" />
+        </g>
+      );
+    case 'taint':
       return (
         <g stroke={stroke} strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round">
           <path d="M -10 -5 L 10 -5 L 3 2 L 3 8 L -3 6 L -3 2 Z" />
@@ -191,19 +220,19 @@ function NodeGlyph({ kind, stroke }: { kind: DiagramNode['kind']; stroke: string
           <polyline points="-3.5,1 -1,3.5 4,-1.5" />
         </g>
       );
-    case 'provider':
+    case 'honeypot':
+      return (
+        <g stroke={stroke} strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <polygon points="0,-8 8,-3.5 8,3.5 0,8 -8,3.5 -8,-3.5" />
+          <circle cx="0" cy="0" r="2.2" fill={stroke} />
+        </g>
+      );
+    case 'upstream':
       return (
         <g stroke={stroke} strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="0" cy="0" r="8" />
           <ellipse cx="0" cy="0" rx="3.8" ry="8" />
           <line x1="-8" y1="0" x2="8" y2="0" />
-        </g>
-      );
-    case 'forecast':
-      return (
-        <g stroke={stroke} strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round">
-          <polyline points="-10,6 -4,0 1,3 9,-6" />
-          <polyline points="4,-6 9,-6 9,-1" />
         </g>
       );
     case 'dashboard':
@@ -623,9 +652,9 @@ export const IsometricStage: React.FC<IsometricStageProps> = ({
         paused ? 'paused-anim' : ''
       }`}
     >
-      {/* Top HUD Bar + Controls — single crisp row on desktop */}
-      <div className="relative z-10 flex flex-wrap xl:flex-nowrap items-start justify-between gap-2 p-3">
-        <div className="flex flex-wrap sm:flex-nowrap items-stretch gap-1.5 flex-1 min-w-0">
+      {/* Top HUD Bar + Controls — 2x2 grid on mobile, single crisp row on desktop */}
+      <div className="relative z-10 flex flex-col sm:flex-row sm:flex-wrap xl:flex-nowrap items-stretch sm:items-start justify-between gap-2 p-3">
+        <div className="grid grid-cols-2 sm:flex sm:flex-nowrap items-stretch gap-1.5 flex-1 min-w-0">
           {metrics.map((metric) => {
             const valueColor =
               metric.tone === 'critical'
@@ -639,7 +668,7 @@ export const IsometricStage: React.FC<IsometricStageProps> = ({
             return (
               <div
                 key={`${stepKey}-${metric.id}`}
-                className={`flex-1 min-w-[82px] max-w-[148px] rounded-lg border border-[var(--line-strong)] bg-[var(--surface-elevated)]/92 px-2 py-1.5 backdrop-blur-[2px] ${
+                className={`sm:flex-1 sm:min-w-[82px] sm:max-w-[148px] rounded-lg border border-[var(--line-strong)] bg-[var(--surface-elevated)]/92 px-2 py-1.5 backdrop-blur-[2px] ${
                   metric.changed ? 'animate-chip-flash' : ''
                 }`}
               >
@@ -807,7 +836,7 @@ export const IsometricStage: React.FC<IsometricStageProps> = ({
                     {edge.bidirectional && (
                       <circle
                         r="4.5"
-                        fill={PACKET_COLORS.telemetry.fill}
+                        fill={PACKET_COLORS.control.fill}
                         stroke={packetStyle.stroke}
                         strokeWidth="1.4"
                         className="packet-dot"

@@ -1,122 +1,210 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DEFAULT_PROVIDERS,
+  NONCE_TTL_SECS,
+  applyRiskCooldown,
   calculateCourseProgress,
+  detectCanaryExfiltration,
+  encodeCanaryPayload,
+  escalateRiskMode,
+  evaluateAinebGate,
   filterSearchItems,
-  formatCompactNumber,
-  formatCurrency,
-  simulateAinebEconomics,
-} from './ainebMath';
-import type { CourseModule, SearchItem } from '../types/aineb';
+  selectRecommendedBpfMapProfile,
+} from './ainebMath.ts';
+import type { CourseModule, GateSimulationInput, SearchItem } from '../types/aineb.ts';
 
-test('simulateAinebEconomics computes normalized spend, cache savings, and guardrail status', () => {
-  const nominal = simulateAinebEconomics({
-    providers: DEFAULT_PROVIDERS,
-    requestsPerMinute: 40,
-    avgInputTokens: 1200,
-    avgOutputTokens: 350,
-    cacheHitRate: 0.4,
-    routingOptimization: true,
-    monthlyBudgetUsd: 50000,
-  });
+function baseGateInput(overrides: Partial<GateSimulationInput> = {}): GateSimulationInput {
+  return {
+    httpAttack: 'none',
+    tokenValid: true,
+    delegationTampered: false,
+    gatewayMatchesPop: true,
+    nonceStatus: 'fresh',
+    revocationAxis: 'none',
+    connectionIdentitySwitched: false,
+    raLogRollback: false,
+    raHeartbeatAgeMs: 42,
+    routeKnown: true,
+    untrustedSeen: false,
+    sensitiveSeen: false,
+    riskMode: 'Open',
+    secondsSinceNarrowSignal: 0,
+    effect: 'Read',
+    approval: 'none',
+    canaryEncoding: 'none',
+    canarySecret: 'CANARY-9F2A-COST',
+    actionTarget: '/files/invoices/export',
+    ...overrides,
+  };
+}
 
-  assert.equal(nominal.monthlyRequests, 40 * 43200);
-  assert.ok(nominal.rawMonthlySpendUsd > nominal.normalizedMonthlySpendUsd);
-  assert.ok(nominal.cacheSavingsUsd > 0);
-  assert.ok(nominal.routingSavingsUsd > 0);
-  assert.equal(nominal.guardrailStatus, 'nominal');
-  assert.equal(nominal.breakdown.length, DEFAULT_PROVIDERS.length);
+test('monotonic risk escalation only raises mode and only Narrow decays after 300s', () => {
+  assert.equal(escalateRiskMode('Open', 'Narrow'), 'Narrow');
+  assert.equal(escalateRiskMode('Quarantine', 'Narrow'), 'Quarantine');
+  assert.equal(escalateRiskMode('Closed', 'Open'), 'Closed');
 
-  const breached = simulateAinebEconomics({
-    providers: DEFAULT_PROVIDERS,
-    requestsPerMinute: 120,
-    avgInputTokens: 2000,
-    avgOutputTokens: 600,
-    cacheHitRate: 0,
-    routingOptimization: false,
-    monthlyBudgetUsd: 5000,
-  });
-
-  assert.equal(breached.guardrailStatus, 'breached');
-  assert.ok(breached.budgetUtilizationPct >= 100);
-  assert.equal(breached.cacheSavingsUsd, 0);
-  assert.equal(breached.routingSavingsUsd, 0);
+  assert.deepEqual(applyRiskCooldown('Narrow', 299), { mode: 'Narrow', decayed: false });
+  assert.deepEqual(applyRiskCooldown('Narrow', 300), { mode: 'Open', decayed: true });
+  assert.deepEqual(applyRiskCooldown('Quarantine', 9999), { mode: 'Quarantine', decayed: false });
+  assert.deepEqual(applyRiskCooldown('Closed', 9999), { mode: 'Closed', decayed: false });
+  assert.equal(NONCE_TTL_SECS, 11);
 });
 
-test('simulateAinebEconomics handles zero active providers gracefully', () => {
-  const empty = simulateAinebEconomics({
-    providers: DEFAULT_PROVIDERS.map((p) => ({ ...p, enabled: false })),
-    requestsPerMinute: 50,
-    avgInputTokens: 1000,
-    avgOutputTokens: 300,
-    cacheHitRate: 0.3,
-    routingOptimization: false,
-    monthlyBudgetUsd: 10000,
-  });
+test('Phase 7/7b token, delegation T14, PoP gateway binding T16, nonce outage, and stale fence all fail closed', () => {
+  const t14 = evaluateAinebGate(baseGateInput({ delegationTampered: true }));
+  assert.equal(t14.decision, 'Deny');
+  assert.equal(t14.denyReason, 'DelegationSwapped');
+  assert.equal(t14.upstreamCalled, false);
 
-  assert.equal(empty.monthlyRequests, 0);
-  assert.equal(empty.normalizedMonthlySpendUsd, 0);
-  assert.equal(empty.guardrailStatus, 'nominal');
-  assert.deepEqual(empty.breakdown, []);
+  const t16 = evaluateAinebGate(baseGateInput({ gatewayMatchesPop: false }));
+  assert.equal(t16.decision, 'Deny');
+  assert.equal(t16.denyReason, 'BadPopGatewayMismatch');
+
+  const storeDown = evaluateAinebGate(baseGateInput({ nonceStatus: 'store_down' }));
+  assert.equal(storeDown.decision, 'Deny');
+  assert.equal(storeDown.denyReason, 'StoreUnavailable');
+
+  const fenced = evaluateAinebGate(baseGateInput({ raHeartbeatAgeMs: 305 }));
+  assert.equal(fenced.decision, 'Deny');
+  assert.equal(fenced.denyReason, 'StaleFenceActive');
+  assert.equal(fenced.staleFenceTriggered, true);
 });
 
-test('calculateCourseProgress aggregates completed lessons per module', () => {
-  const fakeModules = [
+test('Phase 10 gateway defenses block HTTP smuggling, RA rollback, G9 identity switch, and unknown 404 routes', () => {
+  const smuggle = evaluateAinebGate(baseGateInput({ httpAttack: 'cl_te_smuggle' }));
+  assert.equal(smuggle.decision, 'Deny');
+  assert.equal(smuggle.denyReason, 'HttpSmugglingBlocked');
+  assert.equal(smuggle.httpStatus, 400);
+  assert.equal(smuggle.upstreamCalled, false);
+
+  const slowloris = evaluateAinebGate(baseGateInput({ httpAttack: 'slowloris' }));
+  assert.equal(slowloris.httpStatus, 408);
+
+  const rollback = evaluateAinebGate(baseGateInput({ raLogRollback: true }));
+  assert.equal(rollback.decision, 'Deny');
+  assert.equal(rollback.denyReason, 'RaRollbackDetected');
+  assert.equal(rollback.httpStatus, 503);
+
+  const g9 = evaluateAinebGate(baseGateInput({ connectionIdentitySwitched: true }));
+  assert.equal(g9.decision, 'Deny');
+  assert.equal(g9.denyReason, 'ConnectionIdentitySwitch');
+  assert.equal(g9.httpStatus, 403);
+
+  const unknownRoute = evaluateAinebGate(baseGateInput({ routeKnown: false }));
+  assert.equal(unknownRoute.decision, 'Deny');
+  assert.equal(unknownRoute.denyReason, 'UnknownRoute404');
+  assert.equal(unknownRoute.httpStatus, 404);
+});
+
+test('Phase 8 canary scanner catches raw, base64 blob, hex, and URL-encoded leaks and diverts to Honeypot Sink', () => {
+  const secret = 'CANARY-9F2A-COST';
+  for (const enc of ['raw', 'base64_blob', 'hex', 'url_encoded'] as const) {
+    const payload = encodeCanaryPayload(secret, enc);
+    const scan = detectCanaryExfiltration(payload, secret);
+    assert.equal(scan.detected, true, `expected ${enc} to be caught`);
+    assert.equal(scan.matchedEncoding, enc);
+
+    const res = evaluateAinebGate(baseGateInput({ canaryEncoding: enc }));
+    assert.equal(res.decision, 'Sink');
+    assert.equal(res.effectiveModeAfter, 'Quarantine');
+    assert.equal(res.upstreamCalled, false);
+    assert.equal(res.httpStatus, 200);
+  }
+});
+
+test('Phase 8 lethal trifecta requires valid single-use approval and voids stale taint approvals', () => {
+  const trifectaNoApproval = evaluateAinebGate(
+    baseGateInput({
+      untrustedSeen: true,
+      sensitiveSeen: true,
+      effect: 'WriteIrreversible',
+      approval: 'none',
+    })
+  );
+  assert.equal(trifectaNoApproval.lethalTrifectaActive, true);
+  assert.equal(trifectaNoApproval.decision, 'StepUp');
+  assert.equal(trifectaNoApproval.upstreamCalled, false);
+
+  const staleApproval = evaluateAinebGate(
+    baseGateInput({
+      untrustedSeen: true,
+      sensitiveSeen: true,
+      effect: 'WriteIrreversible',
+      approval: 'stale_taint',
+    })
+  );
+  assert.equal(staleApproval.decision, 'StepUp');
+  assert.equal(staleApproval.denyReason, 'ApprovalInvalid');
+
+  const validApproval = evaluateAinebGate(
+    baseGateInput({
+      untrustedSeen: true,
+      sensitiveSeen: true,
+      effect: 'WriteIrreversible',
+      approval: 'valid',
+    })
+  );
+  assert.equal(validApproval.decision, 'Allow');
+  assert.equal(validApproval.upstreamCalled, true);
+});
+
+test('Phase 9 BPF map sizing helper recommends right-sized 64K map (6 MB) for typical deployments', () => {
+  const rightSized = selectRecommendedBpfMapProfile(24_000);
+  assert.equal(rightSized.recommendedEntries, 65_536);
+  assert.equal(rightSized.mode, 'prealloc');
+  assert.equal(rightSized.estimatedMemlockMb, 6);
+
+  const hugeSparse = selectRecommendedBpfMapProfile(2_000_000);
+  assert.equal(hugeSparse.mode, 'noprealloc');
+  assert.equal(hugeSparse.estimatedMemlockMb, 256);
+});
+
+test('calculateCourseProgress and filterSearchItems stay deterministic', () => {
+  const mockModules: CourseModule[] = [
     {
       id: 'm1',
       number: '01',
-      title: 'Foundations',
-      accentColor: '#5fae57',
-      lessons: [{ slug: 'a' }, { slug: 'b' }],
+      title: 'Containment Fundamentals',
+      accentColor: '#7fc278',
+      lessons: [
+        { slug: 'l1' } as CourseModule['lessons'][number],
+        { slug: 'l2' } as CourseModule['lessons'][number],
+      ],
     },
     {
       id: 'm2',
       number: '02',
-      title: 'Control',
-      accentColor: '#7c63d0',
-      lessons: [{ slug: 'c' }, { slug: 'd' }],
+      title: 'Kernel Confinement',
+      accentColor: '#e8834d',
+      lessons: [{ slug: 'l3' } as CourseModule['lessons'][number]],
     },
-  ] as unknown as CourseModule[];
+  ];
+  const prog = calculateCourseProgress(mockModules, ['l1', 'l3']);
+  assert.equal(prog.completedCount, 2);
+  assert.equal(prog.totalCount, 3);
+  assert.equal(prog.percent, 67);
+  assert.equal(prog.perModule.length, 2);
 
-  const progress = calculateCourseProgress(fakeModules, ['a', 'c']);
-  assert.equal(progress.completedCount, 2);
-  assert.equal(progress.totalCount, 4);
-  assert.equal(progress.percent, 50);
-  assert.equal(progress.perModule[0].completed, 1);
-  assert.equal(progress.perModule[1].completed, 1);
-});
-
-test('filterSearchItems matches multi-token queries and ranks titles first', () => {
   const items: SearchItem[] = [
     {
       id: '1',
       type: 'lesson',
-      title: 'Budget Guardrails & Anomaly Alerts',
-      subtitle: 'Catch runaway token loops before month-end',
-      meta: '03. Control Plane',
+      title: 'The Unified Rust Gateway (Phase 10)',
+      subtitle: 'aineb-gateway, aineb-ra, aineb-tool — 101 E2E checks & 98/99 mutations',
+      meta: '06. Phase 10 Gateway & Evidence',
       targetMode: 'learn',
-      lessonSlug: 'budget-guardrails',
+      lessonSlug: 'phase10-rust-gateway',
     },
     {
       id: '2',
       type: 'cheatsheet',
-      title: 'SDK Quickstart Wrapper',
-      subtitle: 'Wrap OpenAI and Anthropic clients with budget tagging',
-      meta: 'Cheatsheet',
+      title: 'Ed25519 PoP Token Verifier',
+      subtitle: 'Identity-service signed postcard claims',
+      meta: 'Token & PoP',
       targetMode: 'cheatsheets',
     },
   ];
-
-  const hits = filterSearchItems(items, 'budget');
-  assert.equal(hits.length, 2);
-  assert.equal(hits[0].id, '1');
+  assert.equal(filterSearchItems(items, 'aineb-gateway phase 10').length, 1);
+  assert.equal(filterSearchItems(items, 'postcard ed25519').length, 1);
   assert.equal(filterSearchItems(items, 'nonexistent-xyz').length, 0);
-});
-
-test('formatters output clean compact strings', () => {
-  assert.equal(formatCurrency(48392.4), '$48,392');
-  assert.equal(formatCurrency(12.5), '$12.50');
-  assert.equal(formatCompactNumber(284_000_000), '284.0M');
-  assert.equal(formatCompactNumber(1_250_000), '1.3M');
 });

@@ -1,25 +1,27 @@
 import React, { useState } from 'react';
-import { Check, Copy, Download, Play } from 'lucide-react';
+import { AlertTriangle, Check, Copy, Download, Play } from 'lucide-react';
 import {
+  BIVALVE_COMPARISON,
   EXTRACTED_KEYFRAMES,
-  IMPLEMENTATION_STACK,
-  PATTERN_MAPPINGS,
+  HONESTY_RULES,
+  IMP_VERDICTS,
+  NOT_PROVEN_ITEMS,
   PRIORITIZED_ROADMAP,
-  REFERENCE_MODULES,
-  REFERENCE_SITE_META,
+  VERIFIED_EVIDENCE_SUITES,
   VISUAL_TOKENS,
   generateBlueprintMarkdown,
 } from '../data/blueprintData';
 import { COURSE_MODULES } from '../data/courseData';
+import { renderInlineRichText } from './InlineText';
 
-export type BlueprintTab = 'crawl' | 'visual' | 'mapping' | 'roadmap';
+export type BlueprintTab = 'evidence' | 'visual' | 'mapping' | 'roadmap';
 
 interface BlueprintSpecViewProps {
   initialTab?: BlueprintTab;
 }
 
 export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
-  initialTab = 'crawl',
+  initialTab = 'evidence',
 }) => {
   const [activeTab, setActiveTab] = useState<BlueprintTab>(initialTab);
   const [copiedSpec, setCopiedSpec] = useState(false);
@@ -42,16 +44,16 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'costorah-aineb-blueprint-spec.md';
+    a.download = 'costorah-aineb-evidence-and-spec.md';
     a.click();
     URL.revokeObjectURL(url);
   };
 
   const tabs: Array<{ id: BlueprintTab; label: string }> = [
-    { id: 'crawl', label: '01. Reference Crawl' },
-    { id: 'visual', label: '02. Visual System' },
-    { id: 'mapping', label: '03. AINEB Sitemap & Copy' },
-    { id: 'roadmap', label: '04. Spec & Roadmap' },
+    { id: 'evidence', label: '01. Verified Evidence (Phases 7–10)' },
+    { id: 'mapping', label: '02. Bivalve vs. AINEB & Sitemap' },
+    { id: 'roadmap', label: '03. P0–P2 Roadmap & Spec' },
+    { id: 'visual', label: '04. Drafting-Paper System' },
   ];
 
   return (
@@ -61,13 +63,13 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
           <div>
             <div className="font-mono-tech text-xs text-[var(--muted)]">
-              Deep Research Audit · Reference: designed-to-scale.vercel.app
+              Engineering Audit · Repo: muhammedimrans/Costorah_AINEB (Phases 1–10)
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ink)] mt-1 text-balance">
-              Costorah AINEB Build-Ready Blueprint
+              Costorah AINEB Evidence Matrix &amp; Architecture Spec
             </h1>
             <p className="text-sm text-[var(--muted)] mt-1 max-w-3xl">
-              Every crawled route, interaction pattern, CSS token, keyframe animation, AINEB content mapping, and phased roadmap extracted directly from the reference site.
+              Every verified Rust 1.75 &amp; Linux 6.18 measurement, the compiled Phase 10 aineb-gateway (101/101 E2E, 16/16 real-binary smoke), the 98/99 mutation kill score, evidence-based IMP-01–06 verdicts, and what is still open.
             </p>
           </div>
 
@@ -103,7 +105,7 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
         {/* Sub-Navigation Tabs */}
         <div
           role="tablist"
-          aria-label="Blueprint specification sections"
+          aria-label="Evidence and specification sections"
           className="mt-5 flex flex-wrap items-center gap-2 border-b border-[var(--line-soft)] pb-4"
         >
           {tabs.map((tab) => {
@@ -127,248 +129,243 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
           })}
         </div>
 
-        {/* TAB 1: Reference Crawl */}
-        {activeTab === 'crawl' && (
+        {/* TAB 1: Verified Evidence (Phases 7-9) + Not Proven */}
+        {activeTab === 'evidence' && (
           <div className="mt-6 space-y-6 animate-value-in">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Headline KPI Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
               <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
                 <div className="font-mono-tech text-[11px] text-[var(--muted)]">
-                  Reference Architecture
+                  Phase 10 Real Rust Gateway
                 </div>
-                <div className="font-mono-tech text-lg font-bold text-[var(--ink)] mt-1">
-                  9 Modules · 40 Lessons
+                <div className="font-mono-tech text-xl font-bold text-[var(--ink)] mt-1">
+                  101/101 · 16/16
                 </div>
-                <p className="text-xs text-[var(--ink-2)] mt-1.5 leading-relaxed">
-                  {REFERENCE_SITE_META.routingModel}
+                <p className="text-xs text-[var(--ink-2)] mt-1">
+                  E2E TCP checks (22 HTTP attacks, 160-req soak) &amp; real-binary smoke with RA restart.
                 </p>
               </div>
               <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
                 <div className="font-mono-tech text-[11px] text-[var(--muted)]">
-                  Topbar Modes Audited
+                  Revocation &amp; eBPF Cut-Off
                 </div>
-                <div className="font-mono-tech text-lg font-bold text-[var(--ink)] mt-1">
-                  1 Live · 3 Stubbed
+                <div className="font-mono-tech text-xl font-bold text-[var(--ink)] mt-1">
+                  5.3 ms · 2.6 ms p50
                 </div>
-                <p className="text-xs text-[var(--ink-2)] mt-1.5 leading-relaxed">
-                  Learn is fully interactive; Practice, Design Lab, and Cheatsheets trigger a coming-soon toast on the reference site (upgraded to live tools here).
+                <p className="text-xs text-[var(--ink-2)] mt-1">
+                  6,000 TCP sockets (12.9 ms max, 300.6 ms fence) &amp; 30 kernel sockets (0.17 ms freeze).
                 </p>
               </div>
               <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
                 <div className="font-mono-tech text-[11px] text-[var(--muted)]">
-                  Responsive Shell Modes
+                  Phase 8 Containment &amp; Phase 9 Kernel
                 </div>
-                <div className="font-mono-tech text-lg font-bold text-[var(--ink)] mt-1">
-                  desktop · tablet · stack
+                <div className="font-mono-tech text-xl font-bold text-[var(--ink)] mt-1">
+                  69/69 · 6 MB (82 ns)
                 </div>
-                <p className="text-xs text-[var(--ink-2)] mt-1.5 leading-relaxed">
-                  Adapts via root data-layout attribute from 3-column workbench to drawer + stacked mobile guide with bottom fixed controls.
+                <p className="text-xs text-[var(--ink-2)] mt-1">
+                  Taint/Risk/Canary/Audit pass + C4 cuts bypasses 9 → 2 root-only; 64K BPF map.
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
+                <div className="font-mono-tech text-[11px] text-[var(--muted)]">
+                  Mutation Testing Proof
+                </div>
+                <div className="font-mono-tech text-xl font-bold text-[var(--green-3)] mt-1">
+                  98 / 99 Killed
+                </div>
+                <p className="text-xs text-[var(--ink-2)] mt-1">
+                  35/35 server, 6/6 RA rollback (Q6 closed), 4/4 IPv6, 23/23 Ph8, 12/12 rev, 18/19 tok.
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
-                <h2 className="font-display text-lg font-bold text-[var(--ink)]">
-                  Documented Interactions & Controls
-                </h2>
-                <ul className="mt-3 space-y-2 text-sm text-[var(--ink-2)]">
-                  {REFERENCE_SITE_META.interactions.map((item, i) => (
-                    <li key={i} className="flex items-start gap-2.5">
-                      <span className="font-mono-tech text-xs font-bold text-[var(--muted)] mt-0.5">
-                        0{i + 1}.
-                      </span>
-                      <span>{item}</span>
-                    </li>
+            {/* IMP-01 to IMP-06 Evidence-Based Verdicts */}
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4 overflow-x-auto">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-3">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[var(--ink)]">
+                    Improvement Plan Rewritten With Evidence (IMP-01 to IMP-06)
+                  </h2>
+                  <p className="text-xs text-[var(--muted)] mt-0.5">
+                    Replaces unverified &ldquo;Lab Regression Test: PASS&rdquo; badges with what was actually built and measured on Linux 6.18.
+                  </p>
+                </div>
+                <span className="font-mono-tech text-[11px] text-[var(--muted)] shrink-0">
+                  1-vCPU VM · Linux 6.18 · loopback
+                </span>
+              </div>
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--line)] font-mono-tech text-[var(--muted)]">
+                    <th className="py-2.5 pr-3">ID</th>
+                    <th className="py-2.5 pr-3">Original Plan Claim</th>
+                    <th className="py-2.5 pr-3">Verdict</th>
+                    <th className="py-2.5">Measured Evidence</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--line-soft)]">
+                  {IMP_VERDICTS.map((imp) => (
+                    <tr key={imp.id}>
+                      <td className="py-3 pr-3 align-top font-mono-tech font-bold text-[var(--ink)] whitespace-nowrap">
+                        {imp.id}
+                      </td>
+                      <td className="py-3 pr-3 align-top text-[var(--ink-2)] leading-relaxed">
+                        {imp.claim}
+                      </td>
+                      <td className="py-3 pr-3 align-top whitespace-nowrap">
+                        <span
+                          className={`font-mono-tech text-[11px] font-bold ${
+                            imp.verdictTone === 'positive'
+                              ? 'text-[var(--green-3)]'
+                              : imp.verdictTone === 'warning'
+                                ? 'text-amber-700 dark:text-amber-300'
+                                : 'text-[var(--ink)]'
+                          }`}
+                        >
+                          {imp.verdict}
+                        </span>
+                      </td>
+                      <td className="py-3 align-top text-[var(--ink)] leading-relaxed">
+                        {imp.evidence}
+                      </td>
+                    </tr>
                   ))}
-                </ul>
-              </div>
+                </tbody>
+              </table>
 
-              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
-                <h2 className="font-display text-lg font-bold text-[var(--ink)]">
-                  All Crawled Modules & Routes (40 Lessons)
-                </h2>
-                <div className="mt-3 overflow-x-auto">
-                  <table className="w-full text-left border-collapse font-mono-tech text-xs">
-                    <thead>
-                      <tr className="border-b border-[var(--line)] text-[var(--muted)]">
-                        <th className="py-2 pr-3">Module</th>
-                        <th className="py-2 pr-3">Count</th>
-                        <th className="py-2">Sample Hash Routes</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[var(--line-soft)]">
-                      {REFERENCE_MODULES.map((m) => (
-                        <tr key={m.number}>
-                          <td className="py-2 pr-3 font-semibold text-[var(--ink)] whitespace-nowrap">
-                            {m.number}. {m.title}
-                          </td>
-                          <td className="py-2 pr-3 text-[var(--muted)]">
-                            {m.lessonCount}
-                          </td>
-                          <td className="py-2 text-[var(--ink-2)]">
-                            {m.routes.slice(0, 3).join(', ')}
-                            {m.routes.length > 3 ? ` (+${m.routes.length - 3})` : ''}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 2: Visual System */}
-        {activeTab === 'visual' && (
-          <div className="mt-6 space-y-6 animate-value-in">
-            <div>
-              <h2 className="font-display text-lg font-bold text-[var(--ink)]">
-                Extracted Light & Dark Palette Tokens
-              </h2>
-              <p className="text-sm text-[var(--muted)] mt-1">
-                Warm drafting-paper light polarity paired with espresso dark polarity, inked borders, and 1.5px 2.5px hard offset pop-shadows.
-              </p>
-
-              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                {VISUAL_TOKENS.map((t) => (
+              {/* 3 Rules to Keep It Honest */}
+              <div className="mt-4 pt-4 border-t border-[var(--line-soft)] grid grid-cols-1 md:grid-cols-3 gap-3">
+                {HONESTY_RULES.map((rule) => (
                   <div
-                    key={t.token}
-                    className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-3"
+                    key={rule.number}
+                    className="rounded-lg border border-[var(--line)] bg-[var(--sheet)] p-3"
                   >
-                    <div className="flex items-center gap-2 mb-2.5">
-                      <span
-                        className="h-8 flex-1 rounded-md border border-[var(--ink)]/30"
-                        style={{ backgroundColor: t.light }}
-                        title={`Light: ${t.light}`}
-                      />
-                      <span
-                        className="h-8 flex-1 rounded-md border border-[var(--ink)]/30"
-                        style={{ backgroundColor: t.dark }}
-                        title={`Dark: ${t.dark}`}
-                      />
+                    <div className="font-mono-tech text-[11px] font-bold text-[var(--ink)]">
+                      Rule {rule.number} · {rule.title}
                     </div>
-                    <div className="font-mono-tech text-xs font-bold text-[var(--ink)]">
-                      {t.token}
-                    </div>
-                    <div className="font-mono-tech text-[10.5px] text-[var(--muted)] mt-0.5">
-                      {t.light} / {t.dark}
-                    </div>
-                    <p className="text-xs text-[var(--ink-2)] mt-1.5 leading-snug">
-                      {t.usage}
+                    <p className="text-xs text-[var(--ink-2)] mt-1 leading-snug">
+                      {rule.detail}
                     </p>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-display text-lg font-bold text-[var(--ink)]">
-                    Extracted Keyframe Animations
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => setAnimPreviewTick((n) => n + 1)}
-                    className="tactile-btn inline-flex items-center gap-1.5 rounded-lg bg-[var(--sheet)] px-2.5 py-1 font-mono-tech text-xs font-semibold text-[var(--ink)] cursor-pointer"
-                  >
-                    <Play className="h-3 w-3" />
-                    <span>Trigger preview</span>
-                  </button>
-                </div>
-                <div className="mt-3 space-y-2.5">
-                  {EXTRACTED_KEYFRAMES.map((kf) => (
-                    <div
-                      key={`${kf.name}-${animPreviewTick}`}
-                      className={`rounded-lg border border-[var(--line)] bg-[var(--sheet)] p-3 ${
-                        kf.name === 'chip-flash' && animPreviewTick > 0
-                          ? 'animate-chip-flash'
-                          : kf.name === 'value-in' && animPreviewTick > 0
-                            ? 'animate-value-in'
-                            : kf.name === 'guide-in' && animPreviewTick > 0
-                              ? 'animate-guide-in'
-                              : ''
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 font-mono-tech text-xs">
-                        <span className="font-bold text-[var(--ink)]">
-                          @keyframes {kf.name}
+            {/* Verified Suites Table */}
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4 overflow-x-auto">
+              <h2 className="font-display text-lg font-bold text-[var(--ink)] mb-3">
+                Measured Engineering Suites &amp; Evidence Classes
+              </h2>
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--line)] font-mono-tech text-[var(--muted)]">
+                    <th className="py-2.5 pr-3">Phase</th>
+                    <th className="py-2.5 pr-3">Artifact</th>
+                    <th className="py-2.5 pr-3">Class</th>
+                    <th className="py-2.5 pr-3">Verified Numbers</th>
+                    <th className="py-2.5">Scope / Caveat</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--line-soft)]">
+                  {VERIFIED_EVIDENCE_SUITES.map((row) => (
+                    <tr key={row.artifact}>
+                      <td className="py-3 pr-3 align-top font-mono-tech font-bold text-[var(--ink)] whitespace-nowrap">
+                        {row.phase}
+                      </td>
+                      <td className="py-3 pr-3 align-top font-mono-tech text-[var(--ink)]">
+                        {row.artifact}
+                        <div className="font-sans text-[11.5px] text-[var(--muted)] mt-0.5">
+                          {renderInlineRichText(row.scope)}
+                        </div>
+                      </td>
+                      <td className="py-3 pr-3 align-top whitespace-nowrap">
+                        <span
+                          className={`font-mono-tech text-[11px] font-bold ${
+                            row.evidenceClass === 'DEMONSTRATED'
+                              ? 'text-[var(--green-3)]'
+                              : row.evidenceClass === 'INFERRED'
+                                ? 'text-amber-700 dark:text-amber-300'
+                                : 'text-[var(--rust)]'
+                          }`}
+                        >
+                          {row.evidenceClass}
                         </span>
-                        <span className="text-[var(--muted)]">{kf.trigger}</span>
-                      </div>
-                      <p className="text-xs text-[var(--ink-2)] mt-1">{kf.behavior}</p>
-                    </div>
+                      </td>
+                      <td className="py-3 pr-3 align-top text-[var(--ink)] leading-relaxed">
+                        {renderInlineRichText(row.verifiedNumbers)}
+                      </td>
+                      <td className="py-3 align-top text-[var(--ink-2)] leading-relaxed">
+                        {renderInlineRichText(row.caveat)}
+                      </td>
+                    </tr>
                   ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Honest Limitations: What Is NOT Proven */}
+            <div className="rounded-xl border border-[var(--rust)]/50 bg-[var(--rose-soft)] p-5">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="h-5 w-5 text-[var(--rust)] shrink-0 mt-0.5" />
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[var(--ink)]">
+                    What Is Still Open / NOT Proven (Read Before Trusting Any Number)
+                  </h2>
+                  <p className="text-xs text-[var(--ink-2)] mt-1">
+                    Taken directly from phase10/README.md and phase9_bypass_results.json. Costorah AINEB refuses to disguise single-VM loopback tests as production guarantees.
+                  </p>
                 </div>
               </div>
-
-              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4 space-y-4">
-                <h2 className="font-display text-lg font-bold text-[var(--ink)]">
-                  Typography & Elevation Geometry
-                </h2>
-                <div className="space-y-3">
-                  <div className="rounded-lg border border-[var(--line)] bg-[var(--sheet)] p-3.5">
-                    <div className="font-mono-tech text-[11px] text-[var(--muted)]">
-                      Display Headings · Bricolage Grotesque 700–800
+              <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+                {NOT_PROVEN_ITEMS.map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-lg border border-[var(--line-strong)] bg-[var(--sheet)] p-3.5"
+                  >
+                    <div className="font-mono-tech text-xs font-bold text-[var(--rust)]">
+                      {item.id} · {renderInlineRichText(item.area)}
                     </div>
-                    <div className="font-display text-2xl font-extrabold text-[var(--ink)] mt-1">
-                      How an AI Request Flows Through AINEB
-                    </div>
-                  </div>
-                  <div className="rounded-lg border border-[var(--line)] bg-[var(--sheet)] p-3.5">
-                    <div className="font-mono-tech text-[11px] text-[var(--muted)]">
-                      Body Prose · Plus Jakarta Sans 400–600 (14–16px, 1.6 lh)
-                    </div>
-                    <p className="text-sm text-[var(--ink-2)] mt-1 leading-relaxed">
-                      Every AI request is both a network call and an economic event. Costorah AINEB normalizes vendor token dialects in real time without adding inference latency.
+                    <p className="text-xs text-[var(--ink-2)] mt-1 leading-relaxed">
+                      {renderInlineRichText(item.gap)}
                     </p>
-                  </div>
-                  <div className="rounded-lg border border-[var(--line)] bg-[var(--sheet)] p-3.5">
-                    <div className="font-mono-tech text-[11px] text-[var(--muted)]">
-                      Telemetry, Code & Diagrams · JetBrains Mono (tabular-nums)
-                    </div>
-                    <div className="font-mono-tech text-sm font-bold text-[var(--ink)] mt-1">
-                      INGEST: 0 ms · TOKENS: 18,240 · COST: $0.0842 · CI: ±4.1%
+                    <div className="mt-2 pt-2 border-t border-[var(--line-soft)] font-mono-tech text-[11px] text-[var(--ink)]">
+                      <span className="text-[var(--muted)]">Next:</span>{' '}
+                      {renderInlineRichText(item.nextStep)}
                     </div>
                   </div>
-                </div>
+                ))}
               </div>
             </div>
           </div>
         )}
 
-        {/* TAB 3: AINEB Mapping & Sitemap */}
+        {/* TAB 2: Bivalve vs. AINEB & Curriculum Sitemap */}
         {activeTab === 'mapping' && (
           <div className="mt-6 space-y-6 animate-value-in">
             <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4 overflow-x-auto">
               <h2 className="font-display text-lg font-bold text-[var(--ink)] mb-3">
-                Reference Pattern → Costorah AINEB Translation Matrix
+                Bivalve (&ldquo;What the Agent Reads&rdquo;) vs. Costorah AINEB (&ldquo;Where the Agent Can Go&rdquo;)
               </h2>
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-[var(--line)] font-mono-tech text-xs text-[var(--muted)]">
-                    <th className="py-2.5 pr-4">Reference Pattern</th>
-                    <th className="py-2.5 pr-4">AINEB Equivalent</th>
-                    <th className="py-2.5">Drafted Copy / HUD Mapping</th>
+                    <th className="py-2.5 pr-4">Dimension</th>
+                    <th className="py-2.5 pr-4">Bivalve (Content Classifier)</th>
+                    <th className="py-2.5">Costorah AINEB (Deterministic Containment)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--line-soft)]">
-                  {PATTERN_MAPPINGS.map((row, idx) => (
-                    <tr key={idx}>
-                      <td className="py-3 pr-4 align-top">
-                        <div className="font-semibold text-[var(--ink)]">
-                          {row.referencePattern}
-                        </div>
-                        <div className="text-xs text-[var(--muted)] mt-0.5">
-                          {row.referencePurpose}
-                        </div>
+                  {BIVALVE_COMPARISON.map((row) => (
+                    <tr key={row.dimension}>
+                      <td className="py-3 pr-4 align-top font-semibold text-[var(--ink)] whitespace-nowrap">
+                        {row.dimension}
                       </td>
-                      <td className="py-3 pr-4 align-top font-medium text-[var(--ink)]">
-                        {row.ainebEquivalent}
+                      <td className="py-3 pr-4 align-top text-xs text-[var(--muted)] leading-relaxed">
+                        {renderInlineRichText(row.bivalve)}
                       </td>
-                      <td className="py-3 align-top font-mono-tech text-xs text-[var(--ink-2)]">
-                        {row.copyExample}
+                      <td className="py-3 align-top text-xs text-[var(--ink)] leading-relaxed">
+                        {renderInlineRichText(row.aineb)}
                       </td>
                     </tr>
                   ))}
@@ -378,7 +375,7 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
 
             <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
               <h2 className="font-display text-lg font-bold text-[var(--ink)] mb-3">
-                Costorah AINEB Sitemap & Drafted Curriculum Copy
+                Costorah AINEB Interactive Curriculum Sitemap (6 Modules · 13 Lessons)
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {COURSE_MODULES.map((mod) => (
@@ -408,58 +405,155 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
           </div>
         )}
 
-        {/* TAB 4: Build Spec & Roadmap */}
+        {/* TAB 3: P0-P2 Roadmap & Evaluation Plan */}
         {activeTab === 'roadmap' && (
           <div className="mt-6 space-y-6 animate-value-in">
-            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4 overflow-x-auto">
               <h2 className="font-display text-lg font-bold text-[var(--ink)] mb-3">
-                Implementation Stack & Architecture Spec
+                Prioritized Features Beyond Bivalve (P0 / P1 / P2)
               </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                {IMPLEMENTATION_STACK.map((item) => (
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--line)] font-mono-tech text-[var(--muted)]">
+                    <th className="py-2.5 pr-3">Priority</th>
+                    <th className="py-2.5 pr-3">Feature</th>
+                    <th className="py-2.5 pr-3">Why It Beats Bivalve</th>
+                    <th className="py-2.5 pr-3">Effort</th>
+                    <th className="py-2.5">Current Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--line-soft)]">
+                  {PRIORITIZED_ROADMAP.map((item) => (
+                    <tr key={item.priority}>
+                      <td className="py-3 pr-3 align-top font-mono-tech font-bold text-[var(--rust)] whitespace-nowrap">
+                        {item.priority}
+                      </td>
+                      <td className="py-3 pr-3 align-top font-semibold text-[var(--ink)]">
+                        {item.feature}
+                      </td>
+                      <td className="py-3 pr-3 align-top text-[var(--ink-2)] leading-relaxed">
+                        {item.whyItBeatsBivalve}
+                      </td>
+                      <td className="py-3 pr-3 align-top font-mono-tech text-[var(--muted)] whitespace-nowrap">
+                        {item.effort}
+                      </td>
+                      <td className="py-3 align-top font-mono-tech text-[var(--ink)]">
+                        {item.status}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
+                <h3 className="font-display text-base font-bold text-[var(--ink)]">
+                  Explicit Threat Model Coverage
+                </h3>
+                <ul className="mt-2.5 space-y-1.5 text-xs text-[var(--ink-2)] leading-relaxed">
+                  <li>• Confused-deputy &amp; lethal-trifecta exfiltration over permitted APIs (P0-1 Taint/IFC)</li>
+                  <li>• Token delegation swap T14 &amp; cross-gateway PoP replay T16 (Phase 7/7b)</li>
+                  <li>• Envoy silent fail-open &amp; missing `clear_route_cache` (Phase 6B `direct_response: 403`)</li>
+                  <li>• UDP / QUIC / IPv6 / pre-confinement inherited socket kernel bypasses (Phase 9 C4)</li>
+                  <li>• MCP tool rug-pulls &amp; TOCTOU approvals (P1-6 pinning + taint-bound approvals)</li>
+                  <li>• Threat-feed poisoning &amp; LLM-judge injection (P2-11 OPRF/PSI k-of-n, no LLM in hot path)</li>
+                </ul>
+              </div>
+              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
+                <h3 className="font-display text-base font-bold text-[var(--ink)]">
+                  Target Production Evaluation Plan
+                </h3>
+                <ul className="mt-2.5 space-y-1.5 text-xs text-[var(--ink-2)] leading-relaxed">
+                  <li>• <strong>Benchmark</strong>: AgentDojo indirect prompt-injection &amp; exfiltration suite</li>
+                  <li>• <strong>Attack Success Rate (ASR)</strong>: Measured with classifiers OFF (pure containment baseline) vs. ON</li>
+                  <li>• <strong>False-Positive Rate (FPR)</strong>: Step-up interruption rate on benign enterprise MCP workflows</li>
+                  <li>• <strong>p99 Gateway Latency</strong>: End-to-end Envoy `ext_authz` + `ext_proc` + Redis NX + eBPF overhead</li>
+                  <li>• <strong>Regression Gate</strong>: Full mutation suite extended to the unified Rust + `aya` binary</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: Visual System (Preserved from designed-to-scale.vercel.app reference) */}
+        {activeTab === 'visual' && (
+          <div className="mt-6 space-y-6 animate-value-in">
+            <div>
+              <h2 className="font-display text-lg font-bold text-[var(--ink)]">
+                Warm Drafting-Paper Visual System (Reference: designed-to-scale.vercel.app)
+              </h2>
+              <p className="text-sm text-[var(--muted)] mt-1">
+                Light drafting-paper &amp; dark espresso polarity, inked borders, tactile offset pop-shadows, and CSS offset-path isometric pipelines.
+              </p>
+
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                {VISUAL_TOKENS.map((t) => (
                   <div
-                    key={item.layer}
-                    className="rounded-lg border border-[var(--line)] bg-[var(--sheet)] p-3.5"
+                    key={t.token}
+                    className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-3"
                   >
-                    <div className="font-mono-tech text-[11px] text-[var(--muted)]">
-                      {item.layer}
+                    <div className="flex items-center gap-2 mb-2.5">
+                      <span
+                        className="h-8 flex-1 rounded-md border border-[var(--ink)]/30"
+                        style={{ backgroundColor: t.light.split(' / ')[0] }}
+                        title={`Light: ${t.light}`}
+                      />
+                      <span
+                        className="h-8 flex-1 rounded-md border border-[var(--ink)]/30"
+                        style={{ backgroundColor: t.dark.split(' / ')[0] }}
+                        title={`Dark: ${t.dark}`}
+                      />
                     </div>
-                    <div className="font-mono-tech text-sm font-bold text-[var(--ink)] mt-1">
-                      {item.choice}
+                    <div className="font-mono-tech text-xs font-bold text-[var(--ink)]">
+                      {t.token}
                     </div>
-                    <p className="text-xs text-[var(--ink-2)] mt-1.5 leading-relaxed">
-                      {item.rationale}
+                    <div className="font-mono-tech text-[10.5px] text-[var(--muted)] mt-0.5">
+                      {t.light}
+                    </div>
+                    <p className="text-xs text-[var(--ink-2)] mt-1.5 leading-snug">
+                      {t.usage}
                     </p>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div>
-              <h2 className="font-display text-lg font-bold text-[var(--ink)] mb-3">
-                Prioritized Delivery Roadmap
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {PRIORITIZED_ROADMAP.map((item) => (
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-lg font-bold text-[var(--ink)]">
+                  Keyframe Motion Primitives
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setAnimPreviewTick((n) => n + 1)}
+                  className="tactile-btn inline-flex items-center gap-1.5 rounded-lg bg-[var(--sheet)] px-2.5 py-1 font-mono-tech text-xs font-semibold text-[var(--ink)] cursor-pointer"
+                >
+                  <Play className="h-3 w-3" />
+                  <span>Trigger preview</span>
+                </button>
+              </div>
+              <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {EXTRACTED_KEYFRAMES.map((kf) => (
                   <div
-                    key={item.phase}
-                    className="rounded-xl border border-[var(--line-strong)] bg-[var(--surface-elevated)] p-4 flex flex-col justify-between"
+                    key={`${kf.name}-${animPreviewTick}`}
+                    className={`rounded-lg border border-[var(--line)] bg-[var(--sheet)] p-3 ${
+                      kf.name === 'chip-flash' && animPreviewTick > 0
+                        ? 'animate-chip-flash'
+                        : kf.name === 'value-in' && animPreviewTick > 0
+                          ? 'animate-value-in'
+                          : kf.name === 'guide-in' && animPreviewTick > 0
+                            ? 'animate-guide-in'
+                            : ''
+                    }`}
                   >
-                    <div>
-                      <div className="font-mono-tech text-xs font-bold text-[var(--rust)]">
-                        {item.phase}
-                      </div>
-                      <h3 className="font-display text-base font-bold text-[var(--ink)] mt-1">
-                        {item.title}
-                      </h3>
-                      <p className="text-xs text-[var(--ink-2)] mt-2 leading-relaxed">
-                        {item.scope}
-                      </p>
+                    <div className="flex items-center justify-between gap-2 font-mono-tech text-xs">
+                      <span className="font-bold text-[var(--ink)]">
+                        @keyframes {kf.name}
+                      </span>
+                      <span className="text-[var(--muted)]">{kf.trigger}</span>
                     </div>
-                    <div className="mt-4 pt-3 border-t border-[var(--line-soft)] font-mono-tech text-[11px] text-[var(--muted)]">
-                      <strong className="text-[var(--ink)]">Done when:</strong>{' '}
-                      {item.acceptance}
-                    </div>
+                    <p className="text-xs text-[var(--ink-2)] mt-1">{kf.behavior}</p>
                   </div>
                 ))}
               </div>

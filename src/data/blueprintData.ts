@@ -1,180 +1,497 @@
-export interface ReferenceModuleRecord {
-  number: string;
-  title: string;
-  lessonCount: number;
-  routes: string[];
+import type { EvidenceClass } from '../types/aineb';
+
+export interface EvidenceSuiteRow {
+  phase: string;
+  artifact: string;
+  evidenceClass: EvidenceClass;
+  scope: string;
+  verifiedNumbers: string;
+  caveat: string;
 }
 
-export interface VisualTokenRecord {
+export interface NotProvenItem {
+  id: string;
+  area: string;
+  gap: string;
+  nextStep: string;
+}
+
+export interface ImpVerdictRow {
+  id: string;
+  claim: string;
+  verdict: string;
+  verdictTone: 'positive' | 'warning' | 'neutral';
+  evidence: string;
+}
+
+export interface HonestyRule {
+  number: string;
+  title: string;
+  detail: string;
+}
+
+export interface VisualTokenSpec {
   token: string;
   light: string;
   dark: string;
   usage: string;
 }
 
-export interface KeyframeRecord {
+export interface KeyframeSpec {
   name: string;
-  behavior: string;
   trigger: string;
+  behavior: string;
 }
 
-export interface PatternMappingRecord {
-  referencePattern: string;
-  referencePurpose: string;
-  ainebEquivalent: string;
-  copyExample: string;
+export interface BivalveComparisonRow {
+  dimension: string;
+  bivalve: string;
+  aineb: string;
 }
 
-export interface RoadmapItem {
-  phase: 'P0 · Core Explainer' | 'P1 · Interactive FinOps' | 'P2 · Scale & Content';
-  title: string;
-  scope: string;
-  acceptance: string;
+export interface RoadmapFeatureRow {
+  priority: string;
+  feature: string;
+  whyItBeatsBivalve: string;
+  effort: string;
+  status: string;
 }
 
-export const REFERENCE_SITE_META = {
-  url: 'https://designed-to-scale.vercel.app/',
-  title: 'System Design (designed-to-scale)',
-  routingModel: 'Hash SPA routing: #/<lesson-slug>/<step-number> (e.g. #/request-lifecycle/5)',
-  totalModules: 9,
-  totalLessons: 40,
-  layoutModes: [
-    'Desktop (>=1180px): 3-column fixed workbench — 252px Course Sidebar | Fluid Center Sheet (Stage + Timeline) | 340px Guide Rail',
-    'Tablet (768–1179px): Collapsible slide-out drawer sidebar + 2-column Sheet & 340px Guide Rail',
-    'Mobile Stack (<768px): Sticky 54px topbar + stacked vertical Stage + Guide + pinned bottom Back/Next bar',
-  ],
-  topbarStructure: [
-    'Brand Home Link ("System Design")',
-    '4 Mode Tabs: Learn (active), Practice (toast: coming soon), Design Lab (toast: coming soon), Cheatsheets (toast: coming soon)',
-    'Global Command Search trigger ("Search lessons & concepts… Ctrl K")',
-    'Language Switcher (EN dropdown, supports RTL direction mirroring) + Light/Dark Theme toggle',
-  ],
-  interactions: [
-    'Step navigation via Bottom Numbered Timeline circles, Right-Rail Back/Next buttons, and Keyboard (← / →)',
-    'Canvas Replay (R key) and Pause/Resume (Spacebar) controlling live packet dot & SVG animations',
-    'Live top HUD metric cards flashing (chip-flash) when values change on step transitions',
-    'Right-rail "What Changed" diff list highlighting newly added infrastructure nodes & latency deltas',
-    'Bottom-right "You’ll Learn" checklist auto-ticking objectives as user reaches relevant steps',
-    'Collapsible bottom-left "Progress 0 / 40" drawer showing per-module completion tallies',
-  ],
-};
-
-export const REFERENCE_MODULES: ReferenceModuleRecord[] = [
-  { number: '01', title: 'Foundations', lessonCount: 3, routes: ['#/request-lifecycle/1', '#/latency-throughput/1', '#/napkin-math/1'] },
-  { number: '02', title: 'Scaling', lessonCount: 5, routes: ['#/vertical-horizontal/1', '#/load-balancing/1', '#/stateless/1', '#/caching/1', '#/cdn/1'] },
-  { number: '03', title: 'Data & Storage', lessonCount: 11, routes: ['#/sql-nosql/1', '#/indexes/1', '#/storage-engines/1', '#/replication/1', '#/sharding/1', '#/consistent-hashing/1', '#/unique-ids/1', '#/cap/1', '#/consensus/1', '#/transactions/1', '#/files/1'] },
-  { number: '04', title: 'Communication', lessonCount: 4, routes: ['#/apis/1', '#/queues/1', '#/pubsub/1', '#/realtime/1'] },
-  { number: '05', title: 'Reliability', lessonCount: 4, routes: ['#/redundancy/1', '#/rate-limiting/1', '#/timeouts-retries/1', '#/observability/1'] },
-  { number: '06', title: 'Architecture', lessonCount: 4, routes: ['#/microservices/1', '#/service-discovery/1', '#/sagas/1', '#/batch-stream/1'] },
-  { number: '07', title: 'Security', lessonCount: 3, routes: ['#/authentication/1', '#/authorization/1', '#/encryption/1'] },
-  { number: '08', title: 'Shipping', lessonCount: 2, routes: ['#/testing/1', '#/cicd/1'] },
-  { number: '09', title: 'Whole Systems', lessonCount: 4, routes: ['#/hld-lld/1', '#/design-url-shortener/1', '#/design-news-feed/1', '#/design-chat/1'] },
-];
-
-export const VISUAL_TOKENS: VisualTokenRecord[] = [
-  { token: '--paper', light: '#f4ebe0', dark: '#211e1a', usage: 'Outer drafting-board canvas background' },
-  { token: '--sheet', light: '#f9f2e8', dark: '#28241f', usage: 'Primary elevated lesson sheet surface' },
-  { token: '--stage-bg', light: '#faf3e9', dark: '#292520', usage: 'Isometric diagram canvas with 30° diamond grid' },
-  { token: '--ink', light: '#1d1b18', dark: '#efe6d6', usage: 'Primary ink text, crisp diagram strokes, button borders' },
-  { token: '--line', light: '#ddd3c5', dark: '#38322a', usage: 'Structural 1.25px container hairlines' },
-  { token: '--green', light: '#cfe3b2', dark: '#3f4c2b', usage: 'Active sidebar item, primary Next button, positive callouts' },
-  { token: '--green-3', light: '#5fae57', dark: '#7fc278', usage: 'Response/telemetry packets, checked objectives, HUD pulse' },
-  { token: '--violet', light: '#e7ddf5', dark: '#44335c', usage: 'Key Idea callouts, Normalizer & Vault isometric nodes' },
-  { token: '--orange', light: '#fcdcbd', dark: '#5a4531', usage: 'Provider & Guardrail accent fills, elevated warning tones' },
-  { token: '--rust', light: '#c55c2e', dark: '#e38257', usage: 'Inference request packets, anomaly highlights' },
-];
-
-export const EXTRACTED_KEYFRAMES: KeyframeRecord[] = [
-  { name: 'value-in', behavior: 'opacity 0 → 1 + translateY(4px → 0) in 240ms', trigger: 'HUD metric values & dynamic badges on step change' },
-  { name: 'chip-flash', behavior: 'Green halo ring expands 0→10px with subtle -2px lift', trigger: 'HUD telemetry chip updates when a step mutates a metric' },
-  { name: 'guide-in', behavior: 'opacity 0 → 1 + translateX(8px → 0) in 220ms', trigger: 'Right-rail step explanation transition' },
-  { name: 'dash-flow', behavior: 'Continuous stroke-dashoffset travel along isometric connectors', trigger: 'Active inference, telemetry, and guardrail paths' },
-  { name: 'fx-pop', behavior: 'scale(0.8 → 1.9) + opacity fade', trigger: 'Node arrival pulse & packet completion bursts' },
-];
-
-export const PATTERN_MAPPINGS: PatternMappingRecord[] = [
+export const VERIFIED_EVIDENCE_SUITES: EvidenceSuiteRow[] = [
   {
-    referencePattern: '01. Foundations → How a Request Travels',
-    referencePurpose: 'Traces browser → DNS → Web Server → DB with ms latency HUD',
-    ainebEquivalent: '01. AINEB Foundations → How an AI Request Flows Through AINEB',
-    copyExample: 'Follow one LLM call hop by hop — from SDK wrapper to normalized cost ledger and budget check.',
+    phase: 'Phase 10',
+    artifact: 'phase10_gateway_results.json',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Compiled Rust HTTP gateway (`aineb-gateway` / `server.rs`) over real loopback TCP',
+    verifiedNumbers: '101 / 101 checks pass (16 auth, 30 http incl. 22 smuggling/traversal/slowloris attacks, 17 revocation, 24 prompt-injection story, 14 limits incl. 160-req concurrent soak = 0 allowed)',
+    caveat: 'Single 1-vCPU VM over loopback; no TLS termination yet; in-process nonce store.',
   },
   {
-    referencePattern: 'Top HUD Metric Chips (DNS, Connect, Total)',
-    referencePurpose: 'Live step-by-step latency accumulation in ms',
-    ainebEquivalent: 'Live AINEB Economic HUD (Ingest Overhead, Tokens, Call Cost, Budget State)',
-    copyExample: 'Ingest Overhead: 0 ms · Tokens Parsed: 18,240 · Call Cost: $0.0842 · Budget State: 68% Nominal',
+    phase: 'Phase 10',
+    artifact: 'phase10_binaries_smoke.json',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Live multi-process smoke test (`aineb-ra` + `aineb-gateway` + `aineb-tool` + Python upstream)',
+    verifiedNumbers: '16 / 16 checks pass including mid-flight `aineb-ra` restart (epoch 1 -> 2), revoked socket drop, and persisted disk audit log (8 hash-chained records + checkpoints)',
+    caveat: 'File-based key custody (`secrets_dir`); `aineb-tool mint` stands in for a real Identity Service.',
   },
   {
-    referencePattern: 'Isometric Nodes (Laptop, DNS, Web Server, DB)',
-    referencePurpose: 'Color-coded extruded 3D blocks with CPU gauge bars & floating pills',
-    ainebEquivalent: 'AINEB Isometric Components (App, SDK Wrap, Ingest Edge, Normalizer, Ledger, Guardrail, Vault)',
-    copyExample: 'AINEB Normalizer (canonical_event_v1) + Guardrail Engine (68% budget gauge)',
+    phase: 'Phase 7',
+    artifact: 'phase7_security_matrix.json',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Identity-Service Ed25519 postcard tokens + agent PoP (Rust 1.75)',
+    verifiedNumbers: '24 attacks (61 subcases) -> 0 unexpected ALLOW, 0 wrong Deny reasons; T14 legacy ALLOW closed',
+    caveat: 'Keys read from local files; production HSM/TPM custody & real IdP still open.',
   },
   {
-    referencePattern: 'Disabled "Design Lab" & "Cheatsheets" tabs',
-    referencePurpose: 'Stubbed with "coming soon" toast on the reference site',
-    ainebEquivalent: 'Fully functional AINEB Lab FinOps Simulator + Copyable Cheatsheets + Blueprint Spec',
-    copyExample: 'Interactive multi-provider workload simulator computing real USD spend, cache savings, and 30d CI.',
+    phase: 'Phase 7b',
+    artifact: 'phase7_replay_results.json',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Gateway-group PoP binding (`aineb-pop-v2\\0`) + atomic fail-closed nonce store',
+    verifiedNumbers: '5 checks (22 subcases) -> 0 unexpected ALLOW; 16-thread x 2-replica x 20-round race = 1 ALLOW + 15 replays; 6/6 mutations killed',
+    caveat: 'Shared atomic `SET NX EX` store is verified at library level, not yet wired into `server.rs`.',
   },
   {
-    referencePattern: 'Right Guide Rail ("Key Idea" + "What Changed" + "You’ll Learn")',
-    referencePurpose: 'Incremental mental-model building without walls of text',
-    ainebEquivalent: 'Stepwise FinOps narrative with inline SDK snippets, architecture diffs & auto-checking objectives',
-    copyExample: 'Added AINEB Normalization Engine · Resolved gpt-4o rate card → $0.0842 USD',
+    phase: 'Phase 8/10',
+    artifact: 'phase7_revocation_results.json',
+    evidenceClass: 'DEMONSTRATED',
+    scope: '3-axis push revocation + durable `aineb-ra` log + 300 ms stale-fence over real loopback TCP',
+    verifiedNumbers: '8 gateways, 6,000 victim sockets closed (5.3 ms p50, 10.1 ms p95, 11.8 ms p99, 12.9 ms max); 200 bystanders untouched; fence @ 300.6 ms; heal 99.6 ms; 18/18 revoke+RA mutants killed',
+    caveat: 'Single-host loopback and single `aineb-ra` instance (no WAN jitter or HA RA failover yet).',
+  },
+  {
+    phase: 'Phase 8',
+    artifact: 'phase7_kernel_cutoff_results.json',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Linux 6.18.44 cgroup_skb/egress map flip + SOCK_DESTROY (`ss -K`)',
+    verifiedNumbers: '30 open connections: 3 pkts leaked within 0.17 ms; 30/30 closed in 2.6 ms p50 (3.8 ms max); 10,901/10,901 bystander pkts clean',
+    caveat: 'Python + hand-assembled BPF lab rig (1 vCPU); needs Rust `aya` daemon + direct netlink.',
+  },
+  {
+    phase: 'Phase 8',
+    artifact: 'phase8_extras_results.json',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Server-side Taint/IFC, 4-mode Risk State Machine, Approvals, Canaries/Honeypot, KMS Audit Log',
+    verifiedNumbers: '69 / 69 checks pass (12 taint, 12 approval, 17 canary, 7 honeypot, 11 audit, 10 e2e); 23/23 mutations killed',
+    caveat: 'Canaries miss split/reversed/spaced/encrypted exfil (CA11–CA13); post-checkpoint audit tail unprotected (AU9).',
+  },
+  {
+    phase: 'Phase 9',
+    artifact: 'phase9_bypass_results.json',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Linux 6.18.44 eBPF cgroup bypass closure across 5 policy designs (C0 -> C4)',
+    verifiedNumbers: '13/13 BPF programs verified; bypasses cut 9 -> 8 -> 5 -> 4 -> 2 root-only (AF_PACKET, AF_NETLINK); 0 bypasses unprivileged; 16/16 IPv6 logic tests (4/4 mutants killed)',
+    caveat: 'VM had `ipv6.disable=1` (IPv6 tested via `BPF_PROG_TEST_RUN`, not live wire sockets).',
+  },
+  {
+    phase: 'Phase 9',
+    artifact: 'phase9_map_memory_results.json',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Linux 6.18.44 BPF hash map memlock & lookup latency audit (IMP-06 fact-check)',
+    verifiedNumbers: '64K prealloc = 6 MB (-94% vs 1M), 72–117 ns (82 ns net); 1M empty 96 -> 16 MB; 1M full noprealloc = 104 MB & ~2x slower insert; 16.7M prealloc = 1,536 MB (no OOM)',
+    caveat: 'Measured on 4 GB 1-vCPU VM with 16 B key / 16 B value; 1.73 us claim not reproduced.',
+  },
+  {
+    phase: 'Cross-Phase',
+    artifact: 'phase10/mutation_testing.json',
+    evidenceClass: 'DEMONSTRATED',
+    scope: '99 deliberate security breakages across server, RA persistence, IPv6, Phase 8, revocation, and token/replay',
+    verifiedNumbers: '98 / 99 KILLED (35/35 gateway server, 6/6 RA rollback closing Q6, 4/4 IPv6, 23/23 Phase 8, 12/12 revocation, 18/19 token+replay); sole survivor harmless duplicate M7',
+    caveat: 'Mutation sweeps run on single-host lab binaries; TLS, Redis cluster, and HA RA remain to be wired and mutated.',
+  },
+  {
+    phase: 'Production',
+    artifact: 'TLS + Redis Nonce + HA RA + Live IPv6 + AgentDojo',
+    evidenceClass: 'UNTESTED',
+    scope: 'Production hardening around `aineb-gateway`, multi-host WAN soak, live IPv6 wire test, and AgentDojo ASR/FPR/p99',
+    verifiedNumbers: 'Not yet benchmarked in production topology',
+    caveat: 'Explicitly tracked as UNTESTED until TLS/Redis/HA/IPv6/AgentDojo runs produce committed result files.',
   },
 ];
 
-export const IMPLEMENTATION_STACK = [
-  { layer: 'Framework & Bundler', choice: 'React 19 + TypeScript + Vite 8', rationale: 'Sub-second dev reloads, strict typing for diagram topologies & pricing schemas.' },
-  { layer: 'Styling & Theme System', choice: 'Tailwind CSS v4 + Semantic CSS Variables', rationale: 'Exact drafting-paper light/dark polarity via :root and [data-theme="dark"] without brittle overrides.' },
-  { layer: 'Isometric Diagram Engine', choice: 'Declarative SVG Isometric Renderer + SMIL/CSS Motion', rationale: 'Razor-sharp strokes at any DPR, zero WebGL overhead, pause/replay support, accessible labels.' },
-  { layer: 'Typography Stack', choice: 'Bricolage Grotesque + Plus Jakarta Sans + JetBrains Mono', rationale: 'Editorial legibility paired with technical drafting precision and tabular HUD numerals.' },
-  { layer: 'State & Persistence', choice: 'Hash URL Sync (#/slug/step) + localStorage Progress + Pure Math Module', rationale: 'Deep-linkable steps, deterministic node:test unit verification, instant offline-safe responsiveness.' },
+export const IMP_VERDICTS: ImpVerdictRow[] = [
+  {
+    id: 'IMP-01',
+    claim: 'Envoy stale route cache; set clear_route_cache in HttpConnectionManager',
+    verdict: 'Mitigated by design',
+    verdictTone: 'positive',
+    evidence: 'clear_route_cache belongs on ext_authz, not HCM. In Phase 10 aineb-gateway, routing runs after auth against a default-deny table (unknown prefix -> 404). Keep the Envoy rule only if Envoy stays in front (Envoy itself was not in the lab).',
+  },
+  {
+    id: 'IMP-02',
+    claim: 'File-based route discovery delays revocation; use atomic rename',
+    verdict: 'Replaced (5.3 ms p50)',
+    verdictTone: 'positive',
+    evidence: 'Replaced with a signed push channel from durable aineb-ra. 6,000 open connections closed in 5.3 ms p50 (10.1 ms p95, 11.8 ms p99, 12.9 ms max), 300.6 ms fence, 99.6 ms heal catch-up, 18/18 revoke+RA mutants killed.',
+  },
+  {
+    id: 'IMP-03',
+    claim: 'envoy.string filter state not hashable; upstream pools shared across identities',
+    verdict: 'Not applicable by design',
+    verdictTone: 'positive',
+    evidence: 'Phase 10 aineb-gateway binds exactly one authenticated identity per TCP connection (test G9 returns 403 and drops socket on switch) and opens a fresh upstream connection per request.',
+  },
+  {
+    id: 'IMP-04',
+    claim: 'Agent-held keys let an agent claim any human (T14)',
+    verdict: 'Done & tested (custody open)',
+    verdictTone: 'positive',
+    evidence: 'Identity-Service Ed25519 tokens + gateway-bound PoP pass 24 attacks / 61 subcases with 0 unexpected allows. Real IdP service and HSM/TPM key custody remain open.',
+  },
+  {
+    id: 'IMP-05',
+    claim: 'Cannot attribute encrypted traffic at layer 4',
+    verdict: 'Accepted, solved at L7',
+    verdictTone: 'neutral',
+    evidence: 'Accepted as a fundamental L4 reality. Solved at L7 via verified identity + signed hash-chained audit log, paired with Phase 9 C4 kernel confinement (2/17 root-only bypasses, 0 unprivileged).',
+  },
+  {
+    id: 'IMP-06',
+    claim: 'BPF map: 87.2 MB -> 14.5 MB, no OOM, 1.73 us lookups',
+    verdict: 'Partly true (empty-map only)',
+    verdictTone: 'warning',
+    evidence: '83% ratio holds ONLY while mostly empty (96 -> 16 MB). Full 1M NO_PREALLOC uses 104 MB and inserts ~2x slower. 16.7M prealloc (1,536 MB) did NOT OOM on 4 GB VM. Right-sized 64K prealloc = 6 MB (-94%) at 72–117 ns.',
+  },
 ];
 
-export const PRIORITIZED_ROADMAP: RoadmapItem[] = [
+export const HONESTY_RULES: HonestyRule[] = [
   {
-    phase: 'P0 · Core Explainer',
-    title: '3-Column Interactive AINEB Workbench & Isometric Engine',
-    scope: '5 core AINEB modules (9 lessons), animated SVG isometric canvas, live HUD chips, step scrubber, keyboard navigation (← → R Space), Ctrl+K search, light/dark themes.',
-    acceptance: 'Every lesson step animates cleanly, updates HUD metrics, checks off objectives, and persists completion across reloads.',
+    number: '01',
+    title: 'No PASS without a result file',
+    detail: 'Every claim must point to a committed JSON result file and a reproducible command that regenerates it.',
   },
   {
-    phase: 'P1 · Interactive FinOps',
-    title: 'AINEB Live Economics Lab & Copyable Cheatsheets',
-    scope: 'Multi-provider RPM/token/cache/budget simulator with live guardrail status, 30-day confidence band math, and copyable TS/Python SDK cheatsheets.',
-    acceptance: 'Unit-tested pricing engine drives real-time isometric diagram state and budget threshold alerts with zero dead controls.',
+    number: '02',
+    title: 'Every defense gets a deliberate-break test',
+    detail: 'A security test that cannot fail when its check is deleted does not count — verified via 98/99 mutation testing.',
   },
   {
-    phase: 'P2 · Scale & Content',
-    title: 'Real Workspace Connectors, Quiz Practice & Localization',
-    scope: 'Connect live Costorah API read-only demo workspace, add interactive scenario quizzes ("Practice" mode), and expand localization + RTL layout mirroring.',
-    acceptance: 'Users can test real JSON usage payloads against CanonicalEventV1 validator and export custom architecture playbooks.',
+    number: '03',
+    title: 'Known gaps stay visible until closed',
+    detail: 'Untested items (TLS, Redis cluster, HA RA, live IPv6, Envoy) stay explicitly listed rather than hidden behind green badges.',
+  },
+];
+
+export const NOT_PROVEN_ITEMS: NotProvenItem[] = [
+  {
+    id: 'NP-01',
+    area: 'TLS Front-End for `aineb-gateway`',
+    gap: 'The compiled Phase 10 `aineb-gateway` speaks plaintext HTTP over loopback; there is no TLS termination inside `server.rs` yet.',
+    nextStep: 'Terminate TLS in front of `aineb-gateway` or embed `rustls` mTLS directly in `server.rs`.',
+  },
+  {
+    id: 'NP-02',
+    area: 'Wired Shared Nonce Store (Redis)',
+    gap: 'The atomic `SET NX EX` shared nonce store is tested at library level (Phase 7b), but `server.rs` currently uses a per-process in-memory nonce table.',
+    nextStep: 'Wire a real networked Redis cluster into `aineb-gateway` and verify multi-replica fail-closed replay defense.',
+  },
+  {
+    id: 'NP-03',
+    area: 'High-Availability `aineb-ra`',
+    gap: '`aineb-ra` persists its epoch log across restarts (16/16 smoke pass), but runs as a single instance with no HA failover.',
+    nextStep: 'Add replicated consensus / active-standby RA failover with monotonic epoch fencing across nodes.',
+  },
+  {
+    id: 'NP-04',
+    area: 'HSM/TPM Key Custody & Real IdP',
+    gap: 'Keys are currently read from local files (`secrets_dir`), and `aineb-tool mint` is a CLI stand-in rather than a production Identity Service.',
+    nextStep: 'Back signing keys with HSM/KMS and hardware TPM/TEE workload attestation (P2-9).',
+  },
+  {
+    id: 'NP-05',
+    area: 'Multi-Host WAN Latency & Long Soak',
+    gap: 'All Phase 10 gateway (101/101) and revocation (5.3 ms p50) benchmarks ran on one 1-vCPU Linux 6.18 VM over loopback.',
+    nextStep: 'Run multi-host WAN revocation fanout, NTP clock-skew tests, and multi-hour soak benchmarks.',
+  },
+  {
+    id: 'NP-06',
+    area: 'Live IPv6 Wire Sockets',
+    gap: 'The Linux 6.18 test VM had `ipv6.disable=1`, so IPv6 / IPv4-mapped / UDP6 logic was verified inside the kernel via `BPF_PROG_TEST_RUN` only (4/4 mutants killed).',
+    nextStep: 'Re-run `bypass_rig.py` on an IPv6-enabled Linux 6.x host to confirm live wire blocking.',
+  },
+  {
+    id: 'NP-07',
+    area: 'Envoy Lab Verification',
+    gap: 'Envoy was not available in the lab VM, so Envoy `ext_authz` (`clear_route_cache`, `failure_mode_allow: false`) and `ext_proc` configs remain untested live.',
+    nextStep: 'Test Envoy integration directly if Envoy is kept in front of `aineb-gateway`.',
+  },
+  {
+    id: 'NP-08',
+    area: 'Kernel C -> Rust `aya` Port & Known Caveats',
+    gap: 'Phase 9 kernel policy is still C + Python rig (not yet Rust `aya`); canaries miss split/encrypted exfil (CA11–CA13), and post-checkpoint audit tail remains open (AU9).',
+    nextStep: 'Port C4 hooks + direct netlink `SOCK_DESTROY` to Rust `aya`, anchor Merkle checkpoints externally, and run AgentDojo.',
+  },
+];
+
+export const VISUAL_TOKENS: VisualTokenSpec[] = [
+  {
+    token: '--paper / --sheet',
+    light: '#f4efe6 / #fbf7f1',
+    dark: '#181613 / #211e1a',
+    usage: 'Warm drafting-paper canvas and elevated lesson sheets (from designed-to-scale.vercel.app)',
+  },
+  {
+    token: '--ink / --ink-2',
+    light: '#1d1b18 / #413c36',
+    dark: '#efe6d6 / #cfc4b0',
+    usage: 'Primary drafting ink for borders, headings, and crisp isometric strokes',
+  },
+  {
+    token: '--green / --green-3',
+    light: '#b8d7a6 / #5c9e54',
+    dark: '#46613a / #7fc278',
+    usage: 'Active nav pills, ALLOW verdicts, verified DEMONSTRATED controls',
+  },
+  {
+    token: '--violet / --violet-3',
+    light: '#cdc1e9 / #7c63d0',
+    dark: '#4e3d6b / #9d86e4',
+    usage: 'Identity Service trust anchors, Honeypot Sink diversions, and KMS receipts',
+  },
+  {
+    token: '--orange / --rust',
+    light: '#e8834d / #d0683a',
+    dark: '#e8834d / #e38257',
+    usage: 'Outbound request packets, fail-closed DENY 403 states, and honest limit callouts',
+  },
+];
+
+export const EXTRACTED_KEYFRAMES: KeyframeSpec[] = [
+  {
+    name: 'chip-flash',
+    trigger: 'HUD metric value updates on step transition or Lab verdict change',
+    behavior: 'Flashes metric tile with a warm green highlight pulse over 420 ms',
+  },
+  {
+    name: 'value-in',
+    trigger: 'Tab switch, live HUD metric update, or decision change',
+    behavior: 'Translates upward 4px with crisp fade-in over 260 ms ease-out',
+  },
+  {
+    name: 'guide-in',
+    trigger: 'Right-hand lesson guide step change',
+    behavior: 'Smooth 6px vertical entrance over 240 ms ease-out',
+  },
+  {
+    name: 'packet-travel',
+    trigger: 'Continuous packet dots along isometric SVG connector paths',
+    behavior: 'CSS offset-path travel with clean mid-flight pause/resume support',
+  },
+];
+
+export const BIVALVE_COMPARISON: BivalveComparisonRow[] = [
+  {
+    dimension: 'Core Security Question',
+    bivalve: '"What is the agent reading?" (probabilistic prompt/content classifiers)',
+    aineb: '"Where can the agent go & what effects can it trigger?" (deterministic containment first, detection second)',
+  },
+  {
+    dimension: 'Envoy Interception Hook',
+    bivalve: 'Content inspection filter over prompts/inputs',
+    aineb: '`ext_authz` (request-time Ed25519/PoP, `failure_mode_allow: false`) + `ext_proc` (MCP tool response tainting) + default `403` route',
+  },
+  {
+    dimension: 'Network & Kernel Layer',
+    bivalve: 'No Linux kernel socket enforcement; vulnerable to direct egress bypasses',
+    aineb: 'Linux 6.18 eBPF task-aware cgroup-root policy (`C4`) blocking UDP/QUIC/IPv6/inherited FDs + 2.6 ms `SOCK_DESTROY` cutoff',
+  },
+  {
+    dimension: 'Delegation & Identity',
+    bivalve: 'Flat session context / bearer tokens',
+    aineb: 'Identity-Service-signed Ed25519 `postcard` claims (`human`, classes, `cnf`) + gateway-bound per-request PoP + atomic 11 s nonce store',
+  },
+  {
+    dimension: 'Lethal Trifecta & Risk',
+    bivalve: '3 coarse verdicts reliant on catching the injection text',
+    aineb: 'Server-side SPIFFE-keyed Taint/IFC + 4-mode monotonic risk machine (`Open -> Narrow -> Quarantine -> Closed`) x 4 effect classes',
+  },
+  {
+    dimension: 'Audit & Evidence',
+    bivalve: 'Claims input looked clean; no delegation-bound receipts',
+    aineb: 'Compiled Phase 10 `aineb-gateway` + dedicated KMS/HSM Ed25519 hash-chained receipts + per-tenant HMAC + 98/99 mutation testing + explicit Not-Proven list',
+  },
+];
+
+export const PRIORITIZED_ROADMAP: RoadmapFeatureRow[] = [
+  {
+    priority: 'P0-1',
+    feature: 'Server-Side Taint / Information-Flow Control (IFC)',
+    whyItBeatsBivalve: 'Stops lethal-trifecta exfiltration structurally without needing to detect the prompt injection text at all (CaMeL model).',
+    effort: 'Medium',
+    status: 'DEMONSTRATED (Phase 8 crate · 12/12 checks)',
+  },
+  {
+    priority: 'P0-2',
+    feature: 'Graduated Risk State Machine (Open → Narrow → Quarantine → Closed)',
+    whyItBeatsBivalve: 'Monotonic escalation crossed with Read / WriteReversible / WriteIrreversible / Money; only Narrow auto-decays (300s).',
+    effort: 'Low',
+    status: 'DEMONSTRATED (Phase 8 crate)',
+  },
+  {
+    priority: 'P0-3',
+    feature: 'Attenuable Capability Tokens (Biscuit) Bound to Identity',
+    whyItBeatsBivalve: 'Replaces flat tokens with Datalog-checked offline-attenuable tokens so parent agents hand child agents strictly narrower rights.',
+    effort: 'Medium',
+    status: 'Planned (builds on Phase 7 Ed25519 PoP)',
+  },
+  {
+    priority: 'P0-4',
+    feature: 'KMS Action Receipts + Transparency Log (Rekor Model)',
+    whyItBeatsBivalve: 'Proves what was authorized (action + delegation + taint/mode) using a dedicated KMS key and per-tenant keyed HMAC.',
+    effort: 'Medium',
+    status: 'DEMONSTRATED (11/11 checks; external Rekor anchor next)',
+  },
+  {
+    priority: 'P1-5',
+    feature: 'Cedar Policy Engine + Argument-Level Firewall',
+    whyItBeatsBivalve: 'Formally analyzable authorization policies validating structured MCP tool arguments before execution.',
+    effort: 'Medium',
+    status: 'Next (Unified Gateway)',
+  },
+  {
+    priority: 'P1-6',
+    feature: 'MCP Manifest Pinning (Tool Rug-Pull Defense)',
+    whyItBeatsBivalve: 'Cryptographically pins MCP tool schemas & descriptions; Bivalve has no tool-definition integrity defense.',
+    effort: 'Low–Med',
+    status: 'Next (Unified Gateway)',
+  },
+  {
+    priority: 'P1-7',
+    feature: 'WebAuthn "Sign What You See" Human Approvals',
+    whyItBeatsBivalve: 'Hardware-backed human approval bound to the exact action hash, session, and taint epoch.',
+    effort: 'Medium',
+    status: 'Core approval engine DEMONSTRATED (12/12); WebAuthn UI next',
+  },
+  {
+    priority: 'P1-8',
+    feature: 'Canary Tokens + Honeypot Quarantine Sink',
+    whyItBeatsBivalve: 'Near-zero false positives; traps exfiltrators with fake 200 OK while protecting real upstreams.',
+    effort: 'Low–Med',
+    status: 'DEMONSTRATED (24/24 Phase 8 checks)',
+  },
+  {
+    priority: 'P2-9',
+    feature: 'Attested Agent Identity (TEE + Prompt/Tool Measurement)',
+    whyItBeatsBivalve: 'Hardware-attested workload + manifest measurement defeats rooted-host PoP key theft and agent drift.',
+    effort: 'High',
+    status: 'Horizon',
+  },
+  {
+    priority: 'P2-10',
+    feature: 'Post-Quantum Hybrid (ML-KEM TLS + ML-DSA Receipts)',
+    whyItBeatsBivalve: 'Keeps long-lived audit receipt chains unforgeable against harvest-now, forge-later adversaries.',
+    effort: 'Medium',
+    status: 'Horizon',
+  },
+  {
+    priority: 'P2-11',
+    feature: 'Privacy-Preserving Threat Sharing (OPRF/PSI + k-of-n)',
+    whyItBeatsBivalve: 'Cross-tenant indicator sharing without blockchain tokens and resistant to threat-feed poisoning.',
+    effort: 'High',
+    status: 'Horizon',
+  },
+  {
+    priority: 'P2-12',
+    feature: 'SD-JWT / BBS+ Selective Disclosure for Delegations',
+    whyItBeatsBivalve: 'Human delegators reveal only the minimum claims required per tool invocation.',
+    effort: 'High',
+    status: 'Horizon',
   },
 ];
 
 export function generateBlueprintMarkdown(): string {
-  return `# Costorah AINEB Interactive Explainer — Build Specification
+  const evidenceLines = VERIFIED_EVIDENCE_SUITES.map(
+    (s) =>
+      `| ${s.phase} | \`${s.artifact}\` | **${s.evidenceClass}** | ${s.verifiedNumbers} | ${s.caveat} |`
+  ).join('\n');
 
-## 1. Reference Site Audit (${REFERENCE_SITE_META.url})
-- **Routing**: ${REFERENCE_SITE_META.routingModel}
-- **Curriculum Structure**: ${REFERENCE_SITE_META.totalModules} modules, ${REFERENCE_SITE_META.totalLessons} lessons
-- **Responsive Breakpoints**:
-${REFERENCE_SITE_META.layoutModes.map((m) => `  - ${m}`).join('\n')}
+  const impLines = IMP_VERDICTS.map(
+    (i) => `| ${i.id} | ${i.claim} | **${i.verdict}** | ${i.evidence} |`
+  ).join('\n');
 
-## 2. Extracted Visual System Tokens
-| Token | Light | Dark | Role |
-| --- | --- | --- | --- |
-${VISUAL_TOKENS.map((t) => `| \`${t.token}\` | \`${t.light}\` | \`${t.dark}\` | ${t.usage} |`).join('\n')}
+  const rulesLines = HONESTY_RULES.map(
+    (r) => `${r.number}. **${r.title}** — ${r.detail}`
+  ).join('\n');
 
-## 3. Reference-to-AINEB Pattern Mapping
-${PATTERN_MAPPINGS.map((p) => `- **${p.referencePattern}** → **${p.ainebEquivalent}**: ${p.copyExample}`).join('\n')}
+  const notProvenLines = NOT_PROVEN_ITEMS.map(
+    (n) => `- **${n.id} (${n.area})**: ${n.gap} *Next*: ${n.nextStep}`
+  ).join('\n');
 
-## 4. Implementation Stack
-${IMPLEMENTATION_STACK.map((s) => `- **${s.layer}**: ${s.choice} — ${s.rationale}`).join('\n')}
+  const roadmapLines = PRIORITIZED_ROADMAP.map(
+    (r) =>
+      `| ${r.priority} | ${r.feature} | ${r.whyItBeatsBivalve} | ${r.effort} | ${r.status} |`
+  ).join('\n');
 
-## 5. Prioritized Roadmap
-${PRIORITIZED_ROADMAP.map((r) => `### ${r.phase}: ${r.title}\n- Scope: ${r.scope}\n- Acceptance: ${r.acceptance}`).join('\n\n')}
+  return `# Costorah AINEB — Engineering Evidence & Architecture Spec (Phases 7–10)
+
+> **Core Thesis**: Bivalve asks *"what is the agent reading?"* (probabilistic detection). Costorah AINEB enforces *"where can the agent go and what effects can it trigger?"* (deterministic L7 + L4 containment first, detection second).
+
+## 1. Evidence-Based Improvement Plan (IMP-01 to IMP-06)
+
+| ID | Original Plan Claim | Verdict | Measured Lab Evidence |
+|---|---|---|---|
+${impLines}
+
+### Three Rules to Keep It Honest
+${rulesLines}
+
+## 2. Verified Evidence Matrix (Phases 7, 7b, 8, 9 & 10)
+
+| Phase | Artifact | Evidence Class | Verified Measurements | Caveat |
+|---|---|---|---|---|
+${evidenceLines}
+
+## 3. What Is Still Open / NOT Proven (Read Before Trusting Any Number)
+
+${notProvenLines}
+
+## 4. Prioritized Roadmap Beyond Bivalve (P0 / P1 / P2)
+
+| Priority | Feature | Why It Beats Bivalve | Effort | Status |
+|---|---|---|---|---|
+${roadmapLines}
+
+## 5. Threat Model & Evaluation Plan
+- **Threats Covered**: HTTP smuggling/traversal/slowloris (22 attacks), G9 connection identity swap, durable RA epoch rollback (Q6), delegation swap (T14), cross-gateway PoP replay (T16), UDP/QUIC/IPv6/inherited-FD kernel bypass (C4), confused deputy / lethal trifecta, encoded canary exfiltration, threat-feed poisoning (P2-11), tool rug-pulls (P1-6).
+- **Target Metrics**: Attack Success Rate (ASR), False-Positive Rate (FPR), and p99 gateway latency evaluated on **AgentDojo**.
 `;
 }

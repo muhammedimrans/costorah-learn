@@ -2,14 +2,17 @@ export type AppMode = 'learn' | 'lab' | 'cheatsheets' | 'blueprint';
 
 export type NodeKind =
   | 'laptop'
-  | 'sdk'
+  | 'agent'
   | 'gateway'
-  | 'normalizer'
-  | 'ledger'
+  | 'identity'
+  | 'nonce'
+  | 'ebpf'
+  | 'taint'
   | 'guardrail'
-  | 'provider'
-  | 'forecast'
+  | 'honeypot'
+  | 'ledger'
   | 'vault'
+  | 'upstream'
   | 'dashboard';
 
 export type NodeTone = 'neutral' | 'amber' | 'sky' | 'violet' | 'green' | 'rose';
@@ -21,7 +24,7 @@ export interface DiagramNode {
   kind: NodeKind;
   tone: NodeTone;
   x: number; // SVG 0..760 coordinate space
-  y: number; // SVG 0..420 coordinate space
+  y: number; // SVG 0..415 coordinate space
   tag?: string;
   meter?: {
     percent: number;
@@ -32,7 +35,7 @@ export interface DiagramNode {
   highlight?: boolean;
 }
 
-export type PacketKind = 'inference' | 'telemetry' | 'guardrail';
+export type PacketKind = 'request' | 'control' | 'alert';
 
 export interface DiagramEdge {
   id: string;
@@ -87,7 +90,7 @@ export interface Lesson {
   title: string;
   subtitle: string;
   durationMin: number;
-  level: 'Beginner' | 'Intermediate' | 'Architecture';
+  level: 'Foundation' | 'Verified Core' | 'Kernel & Frontier';
   objectives: string[];
   steps: LessonStep[];
 }
@@ -100,55 +103,128 @@ export interface CourseModule {
   lessons: Lesson[];
 }
 
-export interface ProviderConfig {
-  id: string;
-  name: string;
-  model: string;
-  inputPer1M: number; // USD
-  cachedInputPer1M: number; // USD
-  outputPer1M: number; // USD
-  avgLatencyMs: number;
-  shareWeight: number;
-  enabled: boolean;
-  color: string;
+/* ---------- Real Costorah AINEB Containment & Verification Types ---------- */
+
+export type RiskMode = 'Open' | 'Narrow' | 'Quarantine' | 'Closed';
+
+export type ActionEffect =
+  | 'Read'
+  | 'WriteReversible'
+  | 'WriteIrreversible'
+  | 'Money';
+
+export type GateDecision = 'Allow' | 'StepUp' | 'Sink' | 'Deny';
+
+export type DenyReason =
+  | 'None'
+  | 'HttpSmugglingBlocked'
+  | 'MissingToken'
+  | 'DuplicateHeader'
+  | 'BadSig'
+  | 'DelegationSwapped'
+  | 'RevokedCredential'
+  | 'RevokedAgent'
+  | 'RevokedHuman'
+  | 'ConnectionIdentitySwitch'
+  | 'BadPopGatewayMismatch'
+  | 'Replay'
+  | 'StoreUnavailable'
+  | 'StaleFenceActive'
+  | 'RaRollbackDetected'
+  | 'UnknownRoute404'
+  | 'ApprovalInvalid'
+  | 'RiskClosed';
+
+export type HttpAttackKind =
+  | 'none'
+  | 'cl_te_smuggle'
+  | 'path_traversal'
+  | 'slowloris';
+
+export type CanaryEncoding =
+  | 'none'
+  | 'raw'
+  | 'base64_blob'
+  | 'hex'
+  | 'url_encoded';
+
+export type ApprovalState =
+  | 'none'
+  | 'valid'
+  | 'wrong_action'
+  | 'stale_taint';
+
+export type NonceStatus = 'fresh' | 'replayed' | 'store_down';
+
+export type RevocationAxis = 'none' | 'credential' | 'agent' | 'human';
+
+export interface GateSimulationInput {
+  httpAttack: HttpAttackKind;
+  tokenValid: boolean;
+  delegationTampered: boolean;
+  gatewayMatchesPop: boolean;
+  nonceStatus: NonceStatus;
+  revocationAxis: RevocationAxis;
+  connectionIdentitySwitched: boolean;
+  raLogRollback: boolean;
+  raHeartbeatAgeMs: number; // >= 300ms triggers stale fence
+  routeKnown: boolean; // false -> 404 default-deny route table
+  untrustedSeen: boolean;
+  sensitiveSeen: boolean;
+  riskMode: RiskMode;
+  secondsSinceNarrowSignal: number; // Narrow decays after 300s; Quarantine/Closed never auto-decay
+  effect: ActionEffect;
+  approval: ApprovalState;
+  canaryEncoding: CanaryEncoding;
+  canarySecret: string;
+  actionTarget: string;
 }
 
-export interface LabSimulationInput {
-  providers: ProviderConfig[];
-  requestsPerMinute: number;
-  avgInputTokens: number;
-  avgOutputTokens: number;
-  cacheHitRate: number; // 0..0.9
-  routingOptimization: boolean;
-  monthlyBudgetUsd: number;
+export interface ActionReceiptPreview {
+  domain: string;
+  seq: number;
+  prevHash: string;
+  spiffeId: string;
+  humanDelegator: string;
+  decision: GateDecision;
+  denyReason: DenyReason;
+  modeAfter: RiskMode;
+  taintFlags: string[];
+  hmacTag: string;
+  kmsKeyId: string;
 }
 
-export interface ProviderSpendBreakdown {
-  id: string;
-  name: string;
-  model: string;
-  monthlyRequests: number;
-  monthlyTokens: number;
-  rawMonthlyUsd: number;
-  optimizedMonthlyUsd: number;
-  sharePercent: number;
-  avgLatencyMs: number;
-  color: string;
+export interface GateSimulationResult {
+  decision: GateDecision;
+  denyReason: DenyReason;
+  effectiveModeBefore: RiskMode;
+  effectiveModeAfter: RiskMode;
+  narrowDecayed: boolean;
+  staleFenceTriggered: boolean;
+  lethalTrifectaActive: boolean;
+  canaryDetected: boolean;
+  canaryMatchedEncoding: CanaryEncoding;
+  upstreamCalled: boolean;
+  httpStatus: number;
+  decisionSummary: string;
+  traceSteps: Array<{
+    stage: string;
+    outcome: 'pass' | 'warn' | 'block' | 'sink';
+    detail: string;
+  }>;
+  receipt: ActionReceiptPreview;
 }
 
-export interface LabSimulationResult {
-  monthlyRequests: number;
-  monthlyTokens: number;
-  rawMonthlySpendUsd: number;
-  normalizedMonthlySpendUsd: number;
-  cacheSavingsUsd: number;
-  routingSavingsUsd: number;
-  forecastConfidencePct: number;
-  budgetUtilizationPct: number;
-  guardrailStatus: 'nominal' | 'warning' | 'breached';
-  guardrailLabel: string;
-  weightedLatencyMs: number;
-  breakdown: ProviderSpendBreakdown[];
+export type EvidenceClass = 'DEMONSTRATED' | 'INFERRED' | 'UNTESTED';
+
+export interface BpfMapProfile {
+  label: string;
+  mode: 'prealloc' | 'noprealloc';
+  maxEntries: number;
+  filledEntries: number;
+  memlockMb: number;
+  lookupNetNs: number;
+  notes: string;
 }
 
 export interface SearchItem {

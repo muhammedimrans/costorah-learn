@@ -42,7 +42,7 @@ export default function App() {
   const [replayKey, setReplayKey] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [blueprintTab, setBlueprintTab] = useState<BlueprintTab>('crawl');
+  const [blueprintTab, setBlueprintTab] = useState<BlueprintTab>('evidence');
 
   const [completedSlugs, setCompletedSlugs] = useState<string[]>(() => {
     try {
@@ -114,7 +114,7 @@ export default function App() {
     } else if (mode === 'cheatsheets') {
       document.title = 'Cheatsheets · Costorah AINEB';
     } else {
-      document.title = 'Blueprint Spec · Costorah AINEB';
+      document.title = 'Evidence & Spec · Costorah AINEB';
     }
   }, [mode, activeLesson, safeStepIndex]);
 
@@ -234,35 +234,35 @@ export default function App() {
       {
         id: 'lab-sim',
         type: 'spec',
-        title: 'AINEB Live Economics Simulator',
-        subtitle: 'Interactive multi-provider token pricing, caching, and budget guardrails',
+        title: 'AINEB Security Gate & Containment Simulator (Phase 10)',
+        subtitle: 'Interactive HTTP smuggling, G9 connection binding, RA rollback, T14/T16 PoP, lethal-trifecta taint, and canary honeypot lab',
         meta: 'AINEB Lab',
         targetMode: 'lab',
       },
       {
-        id: 'spec-crawl',
+        id: 'spec-evidence',
         type: 'spec',
-        title: 'Reference Crawl: designed-to-scale.vercel.app',
-        subtitle: '9 modules, 40 lessons, routes, interactions, and responsive layouts',
-        meta: 'Blueprint Spec',
+        title: 'Verified Evidence Matrix & IMP-01–06 Verdicts (Phases 7–10)',
+        subtitle: '101/101 Phase 10 gateway, 16/16 binary smoke, 98/99 mutation kill score, IMP-01–06 verdicts & Still Open list',
+        meta: 'Evidence & Spec',
         targetMode: 'blueprint',
-        specTab: 'crawl',
+        specTab: 'evidence',
       },
       {
-        id: 'spec-visual',
+        id: 'spec-bivalve',
         type: 'spec',
-        title: 'Extracted Visual System & Keyframes',
-        subtitle: 'Light/dark paper tokens, typography stack, and CSS animations',
-        meta: 'Blueprint Spec',
+        title: 'Bivalve vs. Costorah AINEB Comparison & Sitemap',
+        subtitle: 'Probabilistic content detection vs. deterministic L7+L4 containment',
+        meta: 'Evidence & Spec',
         targetMode: 'blueprint',
-        specTab: 'visual',
+        specTab: 'mapping',
       },
       {
         id: 'spec-roadmap',
         type: 'spec',
-        title: 'Build Spec, Stack & Prioritized Roadmap',
-        subtitle: 'P0/P1/P2 execution plan and Markdown export',
-        meta: 'Blueprint Spec',
+        title: 'Prioritized P0–P2 Roadmap & Evaluation Plan',
+        subtitle: 'Taint/IFC, Biscuit, Cedar, MCP pinning, WebAuthn, TEE, ML-DSA & AgentDojo metrics',
+        meta: 'Evidence & Spec',
         targetMode: 'blueprint',
         specTab: 'roadmap',
       }
@@ -285,7 +285,7 @@ export default function App() {
     { id: 'learn', label: 'Learn' },
     { id: 'lab', label: 'AINEB Lab' },
     { id: 'cheatsheets', label: 'Cheatsheets' },
-    { id: 'blueprint', label: 'Blueprint Spec' },
+    { id: 'blueprint', label: 'Evidence & Spec' },
   ];
 
   return (
@@ -305,7 +305,7 @@ export default function App() {
             </button>
           )}
           <a
-            href="#/request-lifecycle/1"
+            href="#/why-containment-beats-detection/1"
             onClick={(e) => {
               e.preventDefault();
               handleSelectLesson(ALL_LESSONS[0].slug, 0);
@@ -346,10 +346,10 @@ export default function App() {
           </a>
         </div>
 
-        {/* Zone 2: 4 Clean Single-Line Navigation Links */}
+        {/* Zone 2: 4 Clean Single-Line Navigation Links (desktop/tablet) */}
         <nav
           aria-label="Primary sections"
-          className="flex items-center gap-1 sm:gap-2 overflow-x-auto"
+          className="hidden md:flex items-center gap-1.5 lg:gap-2"
         >
           {navItems.map((item) => {
             const active = mode === item.id;
@@ -359,7 +359,7 @@ export default function App() {
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => setMode(item.id)}
-                className={`rounded-lg px-2.5 sm:px-3.5 py-1.5 font-mono-tech text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`rounded-lg px-3 py-1.5 font-mono-tech text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   active
                     ? 'bg-[var(--green)] text-[var(--ink)] border-[1.4px] border-[var(--ink)] shadow-[1.5px_2px_0_var(--drop)]'
                     : 'text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--card-2)] border border-transparent'
@@ -397,6 +397,31 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      {/* Mobile Full-Width Section Switcher (< md) so all 4 tabs stay crisp at 390px */}
+      <nav
+        aria-label="Primary sections mobile"
+        className="md:hidden flex items-center justify-between gap-1 border-b border-[var(--line)] bg-[var(--paper)] px-3 py-2 overflow-x-auto"
+      >
+        {navItems.map((item) => {
+          const active = mode === item.id;
+          return (
+            <button
+              key={`mobile-${item.id}`}
+              type="button"
+              aria-current={active ? 'page' : undefined}
+              onClick={() => setMode(item.id)}
+              className={`flex-1 rounded-lg px-2 py-1.5 font-mono-tech text-[11px] font-semibold text-center transition-all whitespace-nowrap cursor-pointer ${
+                active
+                  ? 'bg-[var(--green)] text-[var(--ink)] border-[1.4px] border-[var(--ink)] shadow-[1px_1.5px_0_var(--drop)]'
+                  : 'text-[var(--ink-2)] hover:text-[var(--ink)] border border-transparent'
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </nav>
 
       {/* Main Content Workspace */}
       {mode === 'learn' ? (

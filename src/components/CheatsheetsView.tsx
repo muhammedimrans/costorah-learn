@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { CHEATSHEET_CARDS, type CheatsheetCard } from '../data/cheatsheetsData';
+import { renderInlineRichText } from './InlineText';
 
 const CATEGORIES: Array<'All' | CheatsheetCard['category']> = [
   'All',
-  'SDK & Ingest',
-  'Economics',
-  'Guardrails',
-  'Security',
+  'Phase 10 Gateway',
+  'Token & PoP',
+  'eBPF Kernel',
+  'Taint & Risk',
+  'Receipts & Envoy',
 ];
 
 export const CheatsheetsView: React.FC = () => {
@@ -37,13 +39,13 @@ export const CheatsheetsView: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
           <div>
             <div className="font-mono-tech text-xs text-[var(--muted)]">
-              Field Reference · Costorah AINEB
+              Field Reference · Costorah AINEB (Phases 7–10 Verified)
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ink)] mt-1 text-balance">
-              Engineering & FinOps Cheatsheets
+              Security Gate &amp; eBPF Engineering Cheatsheets
             </h1>
             <p className="text-sm text-[var(--muted)] mt-1 max-w-2xl">
-              Drop-in SDK instrumentation, canonical token pricing equations, provider schema mappings, and security guardrails in one scannable reference.
+              Copy-ready Phase 10 aineb-gateway JSON config, Rust token/PoP constants, Linux 6.18 eBPF cgroup hooks, server-side taint/risk rules, Envoy fail-closed filters, and KMS action receipts.
             </p>
           </div>
 
@@ -108,10 +110,10 @@ export const CheatsheetsView: React.FC = () => {
                 </div>
 
                 <h2 className="font-display text-lg font-bold text-[var(--ink)] mt-2 text-balance">
-                  {card.title}
+                  {renderInlineRichText(card.title)}
                 </h2>
                 <p className="text-sm text-[var(--ink-2)] mt-1.5 leading-relaxed">
-                  {card.summary}
+                  {renderInlineRichText(card.summary)}
                 </p>
 
                 {card.formula && (
@@ -131,10 +133,12 @@ export const CheatsheetsView: React.FC = () => {
                     {card.bullets.map((b, idx) => (
                       <li key={idx} className="text-[13px] leading-relaxed">
                         <span className="font-mono-tech text-xs font-bold text-[var(--ink)]">
-                          {b.label}
+                          {renderInlineRichText(b.label)}
                         </span>
                         <span className="text-[var(--muted)]"> — </span>
-                        <span className="text-[var(--ink-2)]">{b.detail}</span>
+                        <span className="text-[var(--ink-2)]">
+                          {renderInlineRichText(b.detail)}
+                        </span>
                       </li>
                     ))}
                   </ul>

@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { Lesson, LessonStep } from '../types/aineb';
+import { renderInlineRichText } from './InlineText';
 
 interface GuideRailProps {
   lesson: Lesson;
@@ -18,23 +19,6 @@ interface GuideRailProps {
   nextLessonTitle?: string;
   onPrev: () => void;
   onNext: () => void;
-}
-
-function renderParagraphWithCode(text: string): React.ReactNode {
-  const parts = text.split(/(`[^`]+`)/g);
-  return parts.map((part, i) => {
-    if (part.startsWith('`') && part.endsWith('`')) {
-      return (
-        <code
-          key={i}
-          className="rounded border border-[var(--line-strong)] bg-[var(--sheet)] px-1.5 py-0.5 font-mono-tech text-[12px] text-[var(--ink)]"
-        >
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    return <React.Fragment key={i}>{part}</React.Fragment>;
-  });
 }
 
 export const GuideRail: React.FC<GuideRailProps> = ({
@@ -84,7 +68,7 @@ export const GuideRail: React.FC<GuideRailProps> = ({
 
           <div className="mt-3 space-y-2.5 text-[14px] leading-relaxed text-[var(--ink-2)]">
             {step.paragraphs.map((p, idx) => (
-              <p key={idx}>{renderParagraphWithCode(p)}</p>
+              <p key={idx}>{renderInlineRichText(p)}</p>
             ))}
           </div>
 
@@ -115,7 +99,7 @@ export const GuideRail: React.FC<GuideRailProps> = ({
                     {step.callout.title}
                   </div>
                   <p className="mt-1 text-[13px] leading-relaxed text-[var(--ink-2)]">
-                    {step.callout.body}
+                    {renderInlineRichText(step.callout.body)}
                   </p>
                 </div>
               </div>
@@ -138,7 +122,7 @@ export const GuideRail: React.FC<GuideRailProps> = ({
                       className="h-3.5 w-3.5 mt-0.5 shrink-0 text-[var(--green-3)]"
                       aria-hidden="true"
                     />
-                    <span>{change}</span>
+                    <span>{renderInlineRichText(change)}</span>
                   </li>
                 ))}
               </ul>
@@ -209,7 +193,7 @@ export const GuideRail: React.FC<GuideRailProps> = ({
                   {checked && <Check className="h-3 w-3 stroke-[2.6]" />}
                 </span>
                 <span className={checked ? 'text-[var(--ink)]' : 'text-[var(--muted)]'}>
-                  {obj}
+                  {renderInlineRichText(obj)}
                 </span>
               </li>
             );

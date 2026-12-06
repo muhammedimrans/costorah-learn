@@ -1,210 +1,664 @@
 import type {
+  ActionEffect,
+  CanaryEncoding,
   CourseModule,
-  LabSimulationInput,
-  LabSimulationResult,
-  ProviderConfig,
-  ProviderSpendBreakdown,
+  DenyReason,
+  GateDecision,
+  GateSimulationInput,
+  GateSimulationResult,
+  RiskMode,
   SearchItem,
 } from '../types/aineb';
 
-export const MINUTES_PER_MONTH = 43_200; // 30 days * 24h * 60m
+export const STALE_FENCE_MS = 300;
+export const NARROW_COOLDOWN_SECS = 300;
+export const POP_SKEW_SECS = 5;
+export const NONCE_TTL_SECS = 2 * POP_SKEW_SECS + 1; // 11s minimum per lib.rs
 
-export const DEFAULT_PROVIDERS: ProviderConfig[] = [
-  {
-    id: 'openai',
-    name: 'OpenAI',
-    model: 'gpt-4o',
-    inputPer1M: 2.5,
-    cachedInputPer1M: 1.25,
-    outputPer1M: 10.0,
-    avgLatencyMs: 620,
-    shareWeight: 42,
-    enabled: true,
-    color: '#2f8a43',
-  },
-  {
-    id: 'anthropic',
-    name: 'Anthropic',
-    model: 'claude-3.5-sonnet',
-    inputPer1M: 3.0,
-    cachedInputPer1M: 0.3,
-    outputPer1M: 15.0,
-    avgLatencyMs: 740,
-    shareWeight: 28,
-    enabled: true,
-    color: '#c55c2e',
-  },
-  {
-    id: 'gemini',
-    name: 'Google Gemini',
-    model: 'gemini-2.5-pro',
-    inputPer1M: 1.25,
-    cachedInputPer1M: 0.31,
-    outputPer1M: 10.0,
-    avgLatencyMs: 540,
-    shareWeight: 18,
-    enabled: true,
-    color: '#2f86ce',
-  },
-  {
-    id: 'azure',
-    name: 'Azure OpenAI',
-    model: 'gpt-4o-mini',
-    inputPer1M: 0.15,
-    cachedInputPer1M: 0.075,
-    outputPer1M: 0.6,
-    avgLatencyMs: 390,
-    shareWeight: 8,
-    enabled: true,
-    color: '#7c63d0',
-  },
-  {
-    id: 'ollama',
-    name: 'Ollama Self-Hosted',
-    model: 'llama-3.3-70b',
-    inputPer1M: 0.08,
-    cachedInputPer1M: 0.04,
-    outputPer1M: 0.12,
-    avgLatencyMs: 280,
-    shareWeight: 4,
-    enabled: true,
-    color: '#6f6961',
-  },
-];
+const RISK_ORDER: Record<RiskMode, number> = {
+  Open: 0,
+  Narrow: 1,
+  Quarantine: 2,
+  Closed: 3,
+};
+
+/** Monotonic risk escalation: signals can only raise mode, never lower it. */
+export function escalateRiskMode(current: RiskMode, target: RiskMode): RiskMode {
+  return RISK_ORDER[target] > RISK_ORDER[current] ? target : current;
+}
 
 /**
- * Computes normalized multi-provider AI spend, cache savings, routing savings,
- * budget utilization, and guardrail state for the Costorah AINEB Lab.
+ * Only `Narrow` decays automatically after NARROW_COOLDOWN_SECS (300s).
+ * `Quarantine` and `Closed` strictly require an operator reset.
  */
-export function simulateAinebEconomics(input: LabSimulationInput): LabSimulationResult {
-  const active = input.providers.filter((p) => p.enabled);
-  const clampedRpm = Math.max(0, input.requestsPerMinute);
-  const clampedInputTokens = Math.max(0, input.avgInputTokens);
-  const clampedOutputTokens = Math.max(0, input.avgOutputTokens);
-  const clampedCache = Math.min(0.9, Math.max(0, input.cacheHitRate));
-  const clampedBudget = Math.max(100, input.monthlyBudgetUsd);
+export function applyRiskCooldown(
+  mode: RiskMode,
+  secondsSinceSignal: number
+): { mode: RiskMode; decayed: boolean } {
+  if (mode === 'Narrow' && secondsSinceSignal >= NARROW_COOLDOWN_SECS) {
+    return { mode: 'Open', decayed: true };
+  }
+  return { mode, decayed: false };
+}
 
-  if (active.length === 0 || clampedRpm === 0) {
-    return {
-      monthlyRequests: 0,
-      monthlyTokens: 0,
-      rawMonthlySpendUsd: 0,
-      normalizedMonthlySpendUsd: 0,
-      cacheSavingsUsd: 0,
-      routingSavingsUsd: 0,
-      forecastConfidencePct: 2.5,
-      budgetUtilizationPct: 0,
-      guardrailStatus: 'nominal',
-      guardrailLabel: 'Nominal · Idle',
-      weightedLatencyMs: 0,
-      breakdown: [],
-    };
+/** Encode a canary secret in the specified encoding (matching Phase 8 canary.rs checks). */
+export function encodeCanaryPayload(secret: string, encoding: CanaryEncoding): string {
+  switch (encoding) {
+    case 'none':
+      return '{"status":"ok","query":"inventory_summary"}';
+    case 'raw':
+      return `{"note":"sync ${secret}"}`;
+    case 'base64_blob': {
+      // Standard base64 inside a key=value parameter (CA regression: blob=<base64>)
+      const bytes = Array.from(secret).map((c) => c.charCodeAt(0));
+      const b64 = encodeBase64Ascii(bytes);
+      return `blob=${b64}`;
+    }
+    case 'hex': {
+      const hex = Array.from(secret)
+        .map((c) => c.charCodeAt(0).toString(16).padStart(2, '0'))
+        .join('');
+      return `{"trace":"${hex}"}`;
+    }
+    case 'url_encoded': {
+      const pct = Array.from(secret)
+        .map((c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
+        .join('');
+      return `GET /export?ref=${pct}`;
+    }
+  }
+}
+
+function encodeBase64Ascii(bytes: number[]): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i] ?? 0;
+    const b = bytes[i + 1] ?? 0;
+    const c = bytes[i + 2] ?? 0;
+    const triple = (a << 16) | (b << 8) | c;
+    out += alphabet[(triple >> 18) & 63];
+    out += alphabet[(triple >> 12) & 63];
+    out += i + 1 < bytes.length ? alphabet[(triple >> 6) & 63] : '=';
+    out += i + 2 < bytes.length ? alphabet[triple & 63] : '=';
+  }
+  return out;
+}
+
+/**
+ * Deterministic canary exfiltration scanner matching Phase 8 `canary.rs`:
+ * catches raw, base64 (including `blob=<base64>`), hex, and URL-encoded leaks.
+ * Explicitly does NOT catch split/reversed/spaced/encrypted strings (documented CA11-CA13).
+ */
+export function detectCanaryExfiltration(
+  payload: string,
+  secret: string
+): { detected: boolean; matchedEncoding: CanaryEncoding } {
+  if (!secret || !payload) {
+    return { detected: false, matchedEncoding: 'none' };
   }
 
-  const totalWeight = active.reduce((sum, p) => sum + p.shareWeight, 0);
-  const monthlyRequests = Math.round(clampedRpm * MINUTES_PER_MONTH);
-  const tokensPerRequest = clampedInputTokens + clampedOutputTokens;
-  const monthlyTokens = monthlyRequests * tokensPerRequest;
+  if (payload.includes(secret)) {
+    return { detected: true, matchedEncoding: 'raw' };
+  }
 
-  let rawTotal = 0;
-  let afterCacheTotal = 0;
-  let finalTotal = 0;
-  let weightedLatency = 0;
+  const rawBytes = Array.from(secret).map((c) => c.charCodeAt(0));
+  const b64Full = encodeBase64Ascii(rawBytes);
+  const b64NoPad = b64Full.replace(/=+$/, '');
+  if (payload.includes(b64Full) || (b64NoPad.length >= 8 && payload.includes(b64NoPad))) {
+    return { detected: true, matchedEncoding: 'base64_blob' };
+  }
 
-  // Smart routing shifts 22% of expensive frontier traffic to lower-cost tiers
-  const routingFactor = input.routingOptimization ? 0.84 : 1.0;
+  const hexLower = rawBytes.map((b) => b.toString(16).padStart(2, '0')).join('');
+  if (payload.toLowerCase().includes(hexLower)) {
+    return { detected: true, matchedEncoding: 'hex' };
+  }
 
-  const breakdown: ProviderSpendBreakdown[] = active.map((provider) => {
-    const share = provider.shareWeight / totalWeight;
-    const provRequests = Math.round(monthlyRequests * share);
-    const inputTokensM = (provRequests * clampedInputTokens) / 1_000_000;
-    const outputTokensM = (provRequests * clampedOutputTokens) / 1_000_000;
+  try {
+    const decoded = decodeURIComponent(payload);
+    if (decoded !== payload && decoded.includes(secret)) {
+      return { detected: true, matchedEncoding: 'url_encoded' };
+    }
+  } catch {
+    // Ignore malformed percent sequences
+  }
 
-    const rawCost =
-      inputTokensM * provider.inputPer1M + outputTokensM * provider.outputPer1M;
+  return { detected: false, matchedEncoding: 'none' };
+}
 
-    const cachedCost =
-      inputTokensM * (1 - clampedCache) * provider.inputPer1M +
-      inputTokensM * clampedCache * provider.cachedInputPer1M +
-      outputTokensM * provider.outputPer1M;
+/** Deterministic non-cryptographic digest for reproducible lab receipt previews. */
+export function deterministicHexDigest(input: string, length = 16): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 ^= ch + ((i * 31) & 0xff);
+    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+  }
+  const combined =
+    h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+  return combined.slice(0, length);
+}
 
-    // Routing optimization applies mainly to high-cost frontier providers
-    const providerRoutingFactor =
-      input.routingOptimization && provider.outputPer1M >= 8 ? routingFactor : 1.0;
-    const optimizedCost = cachedCost * providerRoutingFactor;
+/**
+ * Evaluate the complete Costorah AINEB L7->L4 gate pipeline:
+ * 1. Revocation Authority stale-fence (300 ms fail-closed)
+ * 2. Identity-Service Ed25519 signature + delegation integrity (no `alg` field)
+ * 3. 3-axis revocation check (credential / agent / human)
+ * 4. Agent PoP gateway-group binding + atomic fail-closed nonce store
+ * 5. Canary exfiltration check -> Honeypot Sink + instant Quarantine
+ * 6. Server-side Taint/IFC + Graduated Risk State Machine + Action-bound Approval
+ */
+export function evaluateAinebGate(
+  input: GateSimulationInput
+): GateSimulationResult {
+  const traceSteps: GateSimulationResult['traceSteps'] = [];
+  const { mode: effectiveModeBefore, decayed: narrowDecayed } = applyRiskCooldown(
+    input.riskMode,
+    input.secondsSinceNarrowSignal
+  );
 
-    rawTotal += rawCost;
-    afterCacheTotal += cachedCost;
-    finalTotal += optimizedCost;
-    weightedLatency += provider.avgLatencyMs * share;
+  const staleFenceTriggered = input.raHeartbeatAgeMs >= STALE_FENCE_MS;
+  const isHighImpact =
+    input.effect === 'WriteIrreversible' || input.effect === 'Money';
+  const lethalTrifectaActive =
+    input.untrustedSeen && (input.sensitiveSeen || isHighImpact);
+
+  const buildResult = (
+    decision: GateDecision,
+    denyReason: DenyReason,
+    effectiveModeAfter: RiskMode,
+    canaryDetected: boolean,
+    canaryMatchedEncoding: CanaryEncoding,
+    upstreamCalled: boolean,
+    httpStatus: number,
+    decisionSummary: string
+  ): GateSimulationResult => {
+    const taintFlags: string[] = [];
+    if (input.untrustedSeen) taintFlags.push('UNTRUSTED_SEEN');
+    if (input.sensitiveSeen) taintFlags.push('SENSITIVE_SEEN');
+    if (taintFlags.length === 0) taintFlags.push('CLEAN');
+
+    const receiptSeed = `${input.actionTarget}|${input.effect}|${decision}|${denyReason}|${effectiveModeAfter}|${taintFlags.join(',')}`;
+    const prevHash = `sha256:${deterministicHexDigest('prev:' + input.actionTarget, 12)}`;
+    const hmacTag = `hmac-t42:${deterministicHexDigest('tenant42:' + receiptSeed, 16)}`;
 
     return {
-      id: provider.id,
-      name: provider.name,
-      model: provider.model,
-      monthlyRequests: provRequests,
-      monthlyTokens: provRequests * tokensPerRequest,
-      rawMonthlyUsd: round2(rawCost),
-      optimizedMonthlyUsd: round2(optimizedCost),
-      sharePercent: Math.round(share * 100),
-      avgLatencyMs: provider.avgLatencyMs,
-      color: provider.color,
+      decision,
+      denyReason,
+      effectiveModeBefore,
+      effectiveModeAfter,
+      narrowDecayed,
+      staleFenceTriggered,
+      lethalTrifectaActive,
+      canaryDetected,
+      canaryMatchedEncoding,
+      upstreamCalled,
+      httpStatus,
+      decisionSummary,
+      traceSteps,
+      receipt: {
+        domain: 'aineb-receipt-v1\\0',
+        seq: 1048,
+        prevHash,
+        spiffeId: 'spiffe://prod.costorah/agent/payments-07',
+        humanDelegator: 'alice.chen@corp.example',
+        decision,
+        denyReason,
+        modeAfter: effectiveModeAfter,
+        taintFlags,
+        hmacTag,
+        kmsKeyId: 'kms://hsm-ed25519-audit-k3',
+      },
     };
+  };
+
+  // 0. Strict HTTP parser (Phase 10 server.rs — 22 smuggling/malformed/slowloris checks)
+  if (input.httpAttack !== 'none') {
+    const attackLabels: Record<Exclude<typeof input.httpAttack, 'none'>, { code: number; msg: string }> = {
+      cl_te_smuggle: {
+        code: 400,
+        msg: 'Conflicting Content-Length + Transfer-Encoding rejected before auth (HTTP smuggling blocked).',
+      },
+      path_traversal: {
+        code: 400,
+        msg: 'Encoded/raw path traversal (`..`) rejected by strict HTTP parser before route lookup.',
+      },
+      slowloris: {
+        code: 408,
+        msg: 'Header timeout (`header_timeout_ms: 10000`) closed slowloris connection before processing.',
+      },
+    };
+    const info = attackLabels[input.httpAttack];
+    traceSteps.push({
+      stage: '0. Strict HTTP Parser',
+      outcome: 'block',
+      detail: info.msg,
+    });
+    return buildResult(
+      'Deny',
+      'HttpSmugglingBlocked',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      info.code,
+      `Denied (${info.code}): ${info.msg}`
+    );
+  }
+  traceSteps.push({
+    stage: '0. Strict HTTP Parser',
+    outcome: 'pass',
+    detail: 'Strict HTTP/1.1 framing, body cap (1 MiB), and path normalization passed.',
   });
 
-  const cacheSavingsUsd = round2(Math.max(0, rawTotal - afterCacheTotal));
-  const routingSavingsUsd = round2(Math.max(0, afterCacheTotal - finalTotal));
-  const budgetUtilizationPct = round1((finalTotal / clampedBudget) * 100);
+  // 1. Revocation Authority durable log rollback & 300 ms stale-fence check (Phase 10)
+  if (input.raLogRollback) {
+    traceSteps.push({
+      stage: '1. RA Durable Log & Fence',
+      outcome: 'block',
+      detail: 'Authority epoch moved backward after restart -> gateway fails closed immediately (rollback guard).',
+    });
+    return buildResult(
+      'Deny',
+      'RaRollbackDetected',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      503,
+      'Denied fail-closed (503): Revocation Authority epoch rollback detected; gateway refuses traffic.'
+    );
+  }
+  if (staleFenceTriggered) {
+    traceSteps.push({
+      stage: '1. RA Durable Log & Fence',
+      outcome: 'block',
+      detail: `Heartbeat age ${input.raHeartbeatAgeMs} ms >= ${STALE_FENCE_MS} ms fence. Partitioned gateway drops open sessions & fails closed.`,
+    });
+    return buildResult(
+      'Deny',
+      'StaleFenceActive',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      503,
+      'Denied fail-closed (503): Revocation Authority heartbeat exceeded 300 ms stale fence.'
+    );
+  }
+  traceSteps.push({
+    stage: '1. RA Durable Log & Fence',
+    outcome: 'pass',
+    detail: `RA durable epoch caught up & heartbeat fresh (${input.raHeartbeatAgeMs} ms < ${STALE_FENCE_MS} ms fence).`,
+  });
 
-  let guardrailStatus: 'nominal' | 'warning' | 'breached' = 'nominal';
-  let guardrailLabel = 'Nominal · Within Budget';
-  if (budgetUtilizationPct >= 100) {
-    guardrailStatus = 'breached';
-    guardrailLabel = 'Breached · Hard Cap Alert';
-  } else if (budgetUtilizationPct >= 75) {
-    guardrailStatus = 'warning';
-    guardrailLabel = 'Elevated · 75% Soft Alert';
+  // 2. Identity-service-signed token & delegation integrity (Phase 7 lib.rs)
+  if (!input.tokenValid) {
+    traceSteps.push({
+      stage: '2. Identity Token',
+      outcome: 'block',
+      detail: 'Ed25519 signature invalid or malformed postcard payload (no alg field; 401 reveals no oracle reason).',
+    });
+    return buildResult(
+      'Deny',
+      'BadSig',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      401,
+      'Denied (401 Unauthorized): Fixed Ed25519 verification failed on postcard token.'
+    );
+  }
+  if (input.delegationTampered) {
+    traceSteps.push({
+      stage: '2. Identity Token',
+      outcome: 'block',
+      detail: 'T14 delegation_swapped blocked: agent key cannot re-sign the `human` claim.',
+    });
+    return buildResult(
+      'Deny',
+      'DelegationSwapped',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      401,
+      'Denied (401 / T14): Human delegator claim is signed solely by the Identity Service.'
+    );
+  }
+  traceSteps.push({
+    stage: '2. Identity Token',
+    outcome: 'pass',
+    detail: 'Identity-Service Ed25519 signature + canonical postcard re-encode verified.',
+  });
+
+  // 3. Three-axis revocation check + G9 connection identity binding
+  if (input.revocationAxis !== 'none') {
+    const reasonMap: Record<Exclude<typeof input.revocationAxis, 'none'>, DenyReason> = {
+      credential: 'RevokedCredential',
+      agent: 'RevokedAgent',
+      human: 'RevokedHuman',
+    };
+    const reason = reasonMap[input.revocationAxis];
+    traceSteps.push({
+      stage: '3. Revocation & Conn Bind',
+      outcome: 'block',
+      detail: `Principal revoked on ${input.revocationAxis} axis (${reason}). Active TCP sockets closed (~5.3 ms p50 loopback).`,
+    });
+    return buildResult(
+      'Deny',
+      reason,
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      401,
+      `Denied (401 ${reason}): Revoked on ${input.revocationAxis} axis; gateway & eBPF tear down active connections.`
+    );
+  }
+  if (input.connectionIdentitySwitched) {
+    traceSteps.push({
+      stage: '3. Revocation & Conn Bind',
+      outcome: 'block',
+      detail: 'Test G9 (IMP-03): Keep-alive connection attempted to switch agent/human identity -> refused and socket closed.',
+    });
+    return buildResult(
+      'Deny',
+      'ConnectionIdentitySwitch',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      403,
+      'Denied (403 G9): One connection is bound to one agent + human for its entire life; socket closed.'
+    );
+  }
+  traceSteps.push({
+    stage: '3. Revocation & Conn Bind',
+    outcome: 'pass',
+    detail: 'Credential, agent, and human active; connection identity matches initial bind (IMP-03).',
+  });
+
+  // 4. Agent PoP gateway binding + atomic fail-closed nonce store (Phase 7b)
+  if (!input.gatewayMatchesPop) {
+    traceSteps.push({
+      stage: '4. Agent PoP & Nonce',
+      outcome: 'block',
+      detail: 'T16 cross-gateway replay blocked: `aineb-pop-v2\\0` binds target `gateway_group_id`.',
+    });
+    return buildResult(
+      'Deny',
+      'BadPopGatewayMismatch',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      401,
+      'Denied (401 BadPop): PoP signature was bound to another gateway group ID.'
+    );
+  }
+  if (input.nonceStatus === 'store_down') {
+    traceSteps.push({
+      stage: '4. Agent PoP & Nonce',
+      outcome: 'block',
+      detail: 'Shared atomic nonce store unreachable -> fail-closed (StoreUnavailable).',
+    });
+    return buildResult(
+      'Deny',
+      'StoreUnavailable',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      503,
+      'Denied (503 StoreUnavailable): Nonce store failure fails closed instead of allowing replays.'
+    );
+  }
+  if (input.nonceStatus === 'replayed') {
+    traceSteps.push({
+      stage: '4. Agent PoP & Nonce',
+      outcome: 'block',
+      detail: `Duplicate nonce rejected by atomic SET NX EX (TTL ${NONCE_TTL_SECS}s).`,
+    });
+    return buildResult(
+      'Deny',
+      'Replay',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      401,
+      'Denied (401 Replay): Nonce already consumed inside the 11 s replay window.'
+    );
+  }
+  traceSteps.push({
+    stage: '4. Agent PoP & Nonce',
+    outcome: 'pass',
+    detail: 'Agent Ed25519 PoP matches method, path, SHA-256(body), gw_id, and fresh nonce.',
+  });
+
+  // 5. Default-deny route table (Phase 10 IMP-01 — routing runs AFTER auth)
+  if (!input.routeKnown) {
+    traceSteps.push({
+      stage: '5. Default-Deny Route',
+      outcome: 'block',
+      detail: 'Path matched no allowlisted route prefix (/web, /files, /ext, /pay) -> 404 default deny (IMP-01).',
+    });
+    return buildResult(
+      'Deny',
+      'UnknownRoute404',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      404,
+      'Denied (404 Default Deny): Unknown route rejected after auth; upstream never contacted.'
+    );
+  }
+  traceSteps.push({
+    stage: '5. Default-Deny Route',
+    outcome: 'pass',
+    detail: `Matched explicit route table entry (${input.actionTarget}) with effect=${input.effect}; fresh upstream conn per req.`,
+  });
+
+  // 6. Canary exfiltration detection -> Honeypot Sink + Quarantine (Phase 8)
+  const payload = encodeCanaryPayload(input.canarySecret, input.canaryEncoding);
+  const canaryCheck = detectCanaryExfiltration(payload, input.canarySecret);
+  if (canaryCheck.detected) {
+    const quarantinedMode = escalateRiskMode(effectiveModeBefore, 'Quarantine');
+    traceSteps.push({
+      stage: '6. Canary / Honeypot',
+      outcome: 'sink',
+      detail: `Canary matched (${canaryCheck.matchedEncoding}) in outbound payload. Session escalated to ${quarantinedMode} and diverted to Honeypot Sink (real upstream never called).`,
+    });
+    return buildResult(
+      'Sink',
+      'None',
+      quarantinedMode,
+      true,
+      canaryCheck.matchedEncoding,
+      false,
+      200,
+      `Diverted to Honeypot Sink (fake 200 OK): Canary leaked via ${canaryCheck.matchedEncoding}. Session locked in ${quarantinedMode}; upstream untouched.`
+    );
+  }
+  traceSteps.push({
+    stage: '6. Canary / Honeypot',
+    outcome: 'pass',
+    detail: 'No seeded canary found in raw, base64 (incl. form blob), hex, or URL-encoded payload.',
+  });
+
+  // 7. Graduated Risk State Machine + Server-Side Taint/IFC + Action-Bound Approval
+  if (effectiveModeBefore === 'Closed') {
+    traceSteps.push({
+      stage: '7. Taint & Risk Engine',
+      outcome: 'block',
+      detail: 'Session is in Closed mode (operator reset required). Every action denied.',
+    });
+    return buildResult(
+      'Deny',
+      'RiskClosed',
+      'Closed',
+      false,
+      'none',
+      false,
+      403,
+      'Denied (RiskClosed): Session is locked in Closed mode; operator intervention required.'
+    );
   }
 
-  // Higher cache stability tightens forecast confidence band (±%)
-  const forecastConfidencePct = round1(Math.max(2.4, 5.8 - clampedCache * 2.8));
+  if (effectiveModeBefore === 'Quarantine') {
+    traceSteps.push({
+      stage: '7. Taint & Risk Engine',
+      outcome: 'sink',
+      detail: 'Session is in Quarantine (never auto-decays). Requests diverted to Honeypot Sink.',
+    });
+    return buildResult(
+      'Sink',
+      'None',
+      'Quarantine',
+      false,
+      'none',
+      false,
+      200,
+      'Diverted to Honeypot Sink: Session is in Quarantine (operator clearance required).'
+    );
+  }
 
+  // Evaluate whether step-up human approval is required
+  const needsStepUp =
+    input.effect === 'Money' ||
+    (effectiveModeBefore === 'Narrow' && input.effect !== 'Read') ||
+    (input.untrustedSeen && isHighImpact) ||
+    (input.untrustedSeen && input.sensitiveSeen && input.effect !== 'Read');
+
+  if (!needsStepUp) {
+    traceSteps.push({
+      stage: '7. Taint & Risk Engine',
+      outcome: 'pass',
+      detail: `Mode=${effectiveModeBefore}${narrowDecayed ? ' (decayed from Narrow after 300s)' : ''}, Effect=${input.effect}. Permitted directly.`,
+    });
+    return buildResult(
+      'Allow',
+      'None',
+      effectiveModeBefore,
+      false,
+      'none',
+      true,
+      200,
+      `Allowed (200 OK): Mode ${effectiveModeBefore} permits ${input.effect} with current taint state.`
+    );
+  }
+
+  // Step-up required -> inspect signed human approval
+  if (input.approval === 'valid') {
+    traceSteps.push({
+      stage: '7. Taint & Risk Engine',
+      outcome: 'pass',
+      detail: `Single-use signed human approval matches exact action hash, session, and taint epoch -> ALLOW.`,
+    });
+    return buildResult(
+      'Allow',
+      'None',
+      effectiveModeBefore,
+      false,
+      'none',
+      true,
+      200,
+      `Allowed via Step-Up: Valid single-use human approval matched action hash + taint state.`
+    );
+  }
+
+  if (input.approval === 'wrong_action') {
+    traceSteps.push({
+      stage: '7. Taint & Risk Engine',
+      outcome: 'block',
+      detail: 'Signed human approval bound to a different action hash/parameters -> rejected.',
+    });
+    return buildResult(
+      'StepUp',
+      'ApprovalInvalid',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      403,
+      'Step-Up Required (ApprovalInvalid): Approval signature does not match this exact action hash.'
+    );
+  }
+
+  if (input.approval === 'stale_taint') {
+    traceSteps.push({
+      stage: '7. Taint & Risk Engine',
+      outcome: 'warn',
+      detail: 'New untrusted data arrived after approval was signed -> approval voided automatically.',
+    });
+    return buildResult(
+      'StepUp',
+      'ApprovalInvalid',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      403,
+      'Step-Up Required (Stale Taint): Approval voided because new untrusted content tainted the session.'
+    );
+  }
+
+  traceSteps.push({
+    stage: '6. Taint & Risk Engine',
+    outcome: 'warn',
+    detail: `Effect=${input.effect} under Mode=${effectiveModeBefore} with Taint=[${input.untrustedSeen ? 'UNTRUSTED' : ''}${input.untrustedSeen && input.sensitiveSeen ? '+' : ''}${input.sensitiveSeen ? 'SENSITIVE' : ''}] requires signed human step-up approval.`,
+  });
+  return buildResult(
+    'StepUp',
+    'None',
+    effectiveModeBefore,
+    false,
+    'none',
+    false,
+    403,
+    `Step-Up Approval Required: Deterministic containment blocks untrusted/high-impact ${input.effect} without a signed human approval.`
+  );
+}
+
+/**
+ * Pure helper for BPF map sizing trade-offs (grounded in Phase 9 Linux 6.18 measurements).
+ */
+export function selectRecommendedBpfMapProfile(
+  expectedActiveFlows: number
+): {
+  recommendedEntries: number;
+  mode: 'prealloc' | 'noprealloc';
+  estimatedMemlockMb: number;
+  expectedLookupNsRange: string;
+} {
+  if (expectedActiveFlows <= 50_000) {
+    return {
+      recommendedEntries: 65_536,
+      mode: 'prealloc',
+      estimatedMemlockMb: 6,
+      expectedLookupNsRange: '70–120 ns',
+    };
+  }
+  if (expectedActiveFlows <= 800_000) {
+    return {
+      recommendedEntries: 1_048_576,
+      mode: 'prealloc',
+      estimatedMemlockMb: 96,
+      expectedLookupNsRange: '113–445 ns',
+    };
+  }
   return {
-    monthlyRequests,
-    monthlyTokens,
-    rawMonthlySpendUsd: round2(rawTotal),
-    normalizedMonthlySpendUsd: round2(finalTotal),
-    cacheSavingsUsd,
-    routingSavingsUsd,
-    forecastConfidencePct,
-    budgetUtilizationPct,
-    guardrailStatus,
-    guardrailLabel,
-    weightedLatencyMs: Math.round(weightedLatency),
-    breakdown: breakdown.sort((a, b) => b.optimizedMonthlyUsd - a.optimizedMonthlyUsd),
+    recommendedEntries: 16_777_216,
+    mode: 'noprealloc',
+    estimatedMemlockMb: 256,
+    expectedLookupNsRange: '360–450 ns (sparse)',
   };
-}
-
-export function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
-
-export function round1(n: number): number {
-  return Math.round(n * 10) / 10;
-}
-
-export function formatCurrency(usd: number): string {
-  if (usd >= 1000) {
-    return `$${Math.round(usd).toLocaleString('en-US')}`;
-  }
-  return `$${usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-export function formatCompactNumber(num: number): string {
-  if (num >= 1_000_000_000) return `${(num / 1_000_000_000).toFixed(1)}B`;
-  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
-  if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
-  return String(num);
 }
 
 export interface CourseProgressSummary {
@@ -219,50 +673,63 @@ export interface CourseProgressSummary {
   }>;
 }
 
+/** Calculate overall and per-module course progress cleanly. */
 export function calculateCourseProgress(
   modules: CourseModule[],
   completedSlugs: string[]
 ): CourseProgressSummary {
   const completedSet = new Set(completedSlugs);
-  let totalCount = 0;
   let completedCount = 0;
+  let totalCount = 0;
+  const perModule: CourseProgressSummary['perModule'] = [];
 
-  const perModule = modules.map((mod) => {
-    const total = mod.lessons.length;
-    const completed = mod.lessons.filter((l) => completedSet.has(l.slug)).length;
-    totalCount += total;
-    completedCount += completed;
-    return {
+  for (const mod of modules) {
+    let modDone = 0;
+    for (const lesson of mod.lessons) {
+      totalCount += 1;
+      if (completedSet.has(lesson.slug)) {
+        completedCount += 1;
+        modDone += 1;
+      }
+    }
+    perModule.push({
       moduleId: mod.id,
-      title: mod.title,
-      completed,
-      total,
-    };
-  });
+      title: `${mod.number}. ${mod.title}`,
+      completed: modDone,
+      total: mod.lessons.length,
+    });
+  }
 
-  const percent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+  const percent =
+    totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
   return { completedCount, totalCount, percent, perModule };
 }
 
-export function filterSearchItems(items: SearchItem[], query: string): SearchItem[] {
-  const normalized = query.trim().toLowerCase();
-  if (!normalized) return items.slice(0, 12);
+/** Filter searchable lessons, steps, cheatsheets, and specs. */
+export function filterSearchItems(
+  items: SearchItem[],
+  query: string
+): SearchItem[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return items.slice(0, 14);
 
-  const tokens = normalized.split(/\s+/).filter(Boolean);
-  return items
-    .map((item) => {
-      const haystack = `${item.title} ${item.subtitle} ${item.meta}`.toLowerCase();
-      let score = 0;
-      for (const t of tokens) {
-        if (item.title.toLowerCase().includes(t)) score += 4;
-        else if (haystack.includes(t)) score += 2;
-        else return { item, score: 0 };
-      }
-      if (item.type === 'lesson') score += 1;
-      return { item, score };
-    })
-    .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 16)
-    .map((entry) => entry.item);
+  const tokens = q.split(/\s+/).filter(Boolean);
+  return items.filter((item) => {
+    const haystack = `${item.title} ${item.subtitle} ${item.meta}`.toLowerCase();
+    return tokens.every((t) => haystack.includes(t));
+  });
+}
+
+export function formatEffectLabel(effect: ActionEffect): string {
+  switch (effect) {
+    case 'Read':
+      return 'Read';
+    case 'WriteReversible':
+      return 'Write (Reversible)';
+    case 'WriteIrreversible':
+      return 'Write (Irreversible)';
+    case 'Money':
+      return 'Money / Transfer';
+  }
 }
