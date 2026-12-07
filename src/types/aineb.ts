@@ -119,6 +119,8 @@ export type GateDecision = 'Allow' | 'StepUp' | 'Sink' | 'Deny';
 
 export type DenyReason =
   | 'None'
+  | 'TlsHandshakeRejected'
+  | 'MtlsCertRejected'
   | 'HttpSmugglingBlocked'
   | 'MissingToken'
   | 'DuplicateHeader'
@@ -131,6 +133,8 @@ export type DenyReason =
   | 'BadPopGatewayMismatch'
   | 'Replay'
   | 'StoreUnavailable'
+  | 'RedisRestartBlackout'
+  | 'RedisReadOnly'
   | 'StaleFenceActive'
   | 'RaRollbackDetected'
   | 'UnknownRoute404'
@@ -156,11 +160,24 @@ export type ApprovalState =
   | 'wrong_action'
   | 'stale_taint';
 
-export type NonceStatus = 'fresh' | 'replayed' | 'store_down';
+export type TlsConnectionState =
+  | 'tls13'
+  | 'tls13_mtls_ok'
+  | 'tls12_or_plain'
+  | 'mtls_bad_ca'
+  | 'slow_handshake';
+
+export type NonceStatus =
+  | 'fresh'
+  | 'replayed'
+  | 'store_down'
+  | 'redis_restart_blackout'
+  | 'redis_readonly';
 
 export type RevocationAxis = 'none' | 'credential' | 'agent' | 'human';
 
 export interface GateSimulationInput {
+  tlsState: TlsConnectionState;
   httpAttack: HttpAttackKind;
   tokenValid: boolean;
   delegationTampered: boolean;

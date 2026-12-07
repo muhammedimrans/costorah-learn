@@ -5,7 +5,7 @@ import { renderInlineRichText } from './InlineText';
 
 const CATEGORIES: Array<'All' | CheatsheetCard['category']> = [
   'All',
-  'Phase 10 Gateway',
+  'Phase 10–11 Gateway',
   'Token & PoP',
   'eBPF Kernel',
   'Taint & Risk',
@@ -39,13 +39,13 @@ export const CheatsheetsView: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
           <div>
             <div className="font-mono-tech text-xs text-[var(--muted)]">
-              Field Reference · Costorah AINEB (Phases 7–10 Verified)
+              Field Reference · Costorah AINEB (Phases 7–11 Verified)
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ink)] mt-1 text-balance">
               Security Gate &amp; eBPF Engineering Cheatsheets
             </h1>
             <p className="text-sm text-[var(--muted)] mt-1 max-w-2xl">
-              Copy-ready Phase 10 aineb-gateway JSON config, Rust token/PoP constants, Linux 6.18 eBPF cgroup hooks, server-side taint/risk rules, Envoy fail-closed filters, and KMS action receipts.
+              Copy-ready Phase 10–11 aineb-gateway TLS 1.3 &amp; Redis 7 config, Rust token/PoP constants, Linux 6.18 eBPF cgroup hooks, server-side taint/risk rules, Envoy fail-closed filters, and KMS action receipts.
             </p>
           </div>
 

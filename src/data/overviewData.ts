@@ -55,18 +55,18 @@ export const OVERVIEW_COPY: Record<ReadingMode, OverviewCopy> = {
     ctaSecondary: 'Try the Live Security Simulator',
   },
   technical: {
-    kicker: 'Project Introduction · Costorah AINEB (Phases 1–10)',
+    kicker: 'Project Introduction · Costorah AINEB (Phases 1–11)',
     headline: 'Deterministic L7 + Linux eBPF containment for autonomous AI agents',
-    lead: 'Probabilistic prompt classifiers ask "what is the agent reading?" and miss adaptive injections. Costorah AINEB enforces "where can the agent go and what effects can it trigger?" — combining a compiled Rust HTTP/MCP gateway (aineb-gateway), a durable revocation authority (aineb-ra), server-side Taint/IFC, and Linux 6.18 eBPF cgroup confinement.',
+    lead: 'Probabilistic prompt classifiers ask "what is the agent reading?" and miss adaptive injections. Costorah AINEB enforces "where can the agent go and what effects can it trigger?" — combining a compiled Rust TLS 1.3 / HTTP / MCP gateway (aineb-gateway), shared Redis 7 replay protection, a durable revocation authority (aineb-ra), server-side Taint/IFC, and Linux 6.18 eBPF cgroup confinement.',
     whatTitle: 'What we are building',
     whatBody:
-      'A fail-closed enforcement plane shipping as three compiled Rust binaries (aineb-gateway, aineb-ra, aineb-tool) paired with a task-aware Linux 6.18 eBPF cgroup-root policy (C4). It verifies Identity-Service Ed25519 tokens and gateway-bound PoP, tracks server-side taint and risk modes, plants canary tripwires, and signs hash-chained KMS audit receipts.',
+      'A fail-closed enforcement plane shipping as three compiled Rust binaries (aineb-gateway with TLS 1.3/mTLS + Redis 7 nonce store, aineb-ra, aineb-tool) paired with a task-aware Linux 6.18 eBPF cgroup-root policy (C4). It verifies Identity-Service Ed25519 tokens and gateway-bound PoP, tracks server-side taint and risk modes, plants canary tripwires, and signs hash-chained KMS audit receipts.',
     whyTitle: 'Why we are building it',
     whyBody:
-      'Detection is probabilistic and adaptive attackers eventually bypass classifiers. Costorah AINEB makes deterministic containment the primary defense and uses detection only as a secondary signal — backed by 101/101 E2E TCP checks, 16/16 live multi-binary smoke checks, 98/99 mutation testing, and an explicit list of what is still open.',
+      'Detection is probabilistic and adaptive attackers eventually bypass classifiers. Costorah AINEB makes deterministic containment the primary defense and uses detection only as a secondary signal — backed by 101/101 E2E TCP checks, 16/16 live multi-binary smoke checks, 19/19 real Redis 7 checks, 17/17 TLS 1.3 checks, 111/112 mutation testing, and an explicit list of what is still open.',
     analogyTitle: 'Architectural guarantee: defense in depth across L4 and L7',
     analogyBody:
-      'Linux 6.18 eBPF cgroup hooks force every agent socket (TCP, UDP, QUIC, IPv6, inherited FDs) through the gateway; aineb-gateway enforces 9 ordered fail-closed stages before any upstream call; and signed action receipts prove exactly which human delegation, taint state, and policy authorized every effect.',
+      'Linux 6.18 eBPF cgroup hooks force every agent socket (TCP, UDP, QUIC, IPv6, inherited FDs) through the gateway; aineb-gateway terminates strict TLS 1.3 / optional mTLS, checks shared Redis 7 nonces with restart blackout fencing, runs ordered fail-closed stages before any upstream call, and signs hash-chained action receipts.',
     ctaPrimary: 'Start 01. Containment Fundamentals',
     ctaSecondary: 'Open AINEB Gate Simulator',
   },
@@ -93,12 +93,12 @@ export const OVERVIEW_THREATS: OverviewThreatItem[] = [
   },
   {
     id: 'replay-and-smuggling',
-    title: 'Stolen Requests, Replays & HTTP Smuggling',
+    title: 'Stolen Requests, Replays & Downgrades',
     easySummary:
-      'An attacker copies a valid request and replays it on another server, or hides a second sneaky request inside malformed web traffic.',
+      'An attacker copies a valid request to replay on another server, tries weaker encryption, or hides a sneaky request inside malformed web traffic.',
     techSummary:
-      'Blocks cross-gateway PoP replay (T16) via gw_id binding + atomic 11 s nonce store, and stops 22 HTTP smuggling/traversal/slowloris attacks in server.rs.',
-    defense: 'Strict HTTP Parser + Gateway-Bound PoP + G9 Socket Binding',
+      'Enforces TLS 1.3 only + optional mTLS (17/17 checks), blocks cross-replica replay on real Redis 7 with 11 s restart blackouts (19/19 checks), and stops 22 HTTP smuggling/slowloris attacks.',
+    defense: 'TLS 1.3 + Shared Redis 7 + Strict HTTP Parser + G9 Bind',
   },
   {
     id: 'network-bypass',
@@ -214,8 +214,8 @@ export function getOverviewStageData(readingMode: ReadingMode): {
       metrics: [
         { id: 'goal', label: 'Strategy', value: 'Lock Doors', tone: 'positive' },
         { id: 'stop', label: 'Kill Switch', value: '5.3 ms p50', tone: 'positive' },
-        { id: 'tests', label: 'Attacks', value: '101 / 101', tone: 'positive' },
-        { id: 'proof', label: 'Mutations', value: '98 / 99', tone: 'positive' },
+        { id: 'tests', label: 'Gate Checks', value: '153 / 153', tone: 'positive' },
+        { id: 'proof', label: 'Mutations', value: '111 / 112', tone: 'positive' },
       ],
       nodes: [
         {
@@ -283,10 +283,10 @@ export function getOverviewStageData(readingMode: ReadingMode): {
 
   return {
     metrics: [
-      { id: 'gw', label: 'Gateway E2E', value: '101 / 101', tone: 'positive' },
+      { id: 'gw', label: 'Ph10+11 Suite', value: '153 / 153', tone: 'positive' },
       { id: 'rev', label: 'Revoke p50', value: '5.3 ms', tone: 'positive' },
-      { id: 'ebpf', label: 'eBPF Bypass', value: '0 Found', tone: 'positive' },
-      { id: 'mut', label: 'Mutations', value: '98 / 99', tone: 'positive' },
+      { id: 'tls', label: 'TLS + Redis', value: '17 + 19 OK', tone: 'positive' },
+      { id: 'mut', label: 'Mutations', value: '111 / 112', tone: 'positive' },
     ],
     nodes: [
       {
@@ -297,17 +297,17 @@ export function getOverviewStageData(readingMode: ReadingMode): {
         tone: 'sky',
         x: 118,
         y: 210,
-        tag: 'Ed25519 + PoP',
+        tag: 'TLS 1.3 + PoP',
       },
       {
         id: 'gate',
         label: 'aineb-gateway',
-        sublabel: '9 fail-closed stages',
+        sublabel: 'TLS 1.3 · Redis 7 · G9',
         kind: 'gateway',
         tone: 'green',
         x: 375,
         y: 210,
-        tag: 'G9 · Taint · 404',
+        tag: '10 Fail-Closed Stages',
         highlight: true,
       },
       {

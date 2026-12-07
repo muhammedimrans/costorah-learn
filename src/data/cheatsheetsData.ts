@@ -1,6 +1,6 @@
 export interface CheatsheetCard {
   id: string;
-  category: 'Phase 10 Gateway' | 'Token & PoP' | 'eBPF Kernel' | 'Taint & Risk' | 'Receipts & Envoy';
+  category: 'Phase 10–11 Gateway' | 'Token & PoP' | 'eBPF Kernel' | 'Taint & Risk' | 'Receipts & Envoy';
   title: string;
   summary: string;
   code?: string;
@@ -10,8 +10,40 @@ export interface CheatsheetCard {
 
 export const CHEATSHEET_CARDS: CheatsheetCard[] = [
   {
+    id: 'phase11-redis-tls-config',
+    category: 'Phase 10–11 Gateway',
+    title: 'Phase 11 TLS 1.3, mTLS & Shared Redis 7 Nonce Config',
+    summary:
+      'Production-hardened `aineb-gateway` transport & cross-replica replay protection (`phase11/nonce_redis.rs`, 19/19 Redis checks + 17/17 TLS checks + 13/13 new mutants killed).',
+    code: `{
+  "tls": {
+    "cert_file": "/etc/aineb/gw.crt",
+    "key_file": "/etc/aineb/gw.key",
+    "client_ca_file": "/etc/aineb/agents-ca.crt"  // optional mTLS admission
+  },
+  "nonce_store": {
+    "kind": "redis",                 // required across replicas of one gw_id
+    "addr": "127.0.0.1:6379",
+    "replica_id": "gw-1a",
+    "blackout_secs": 11              // >= 6 s fail-closed on Redis run_id change
+  },
+  "admin_listen": "127.0.0.1:9095",  // non-loopback refused unless allow_remote_admin=true
+  "allow_remote_admin": false
+}`,
+    bullets: [
+      {
+        label: 'Shared Redis 7 Replay (19 / 19 Checks)',
+        detail: 'Stops cross-replica replay (16 threads × 2 replicas = 1 served), returns 503 on outage or READONLY (`R10` / `N1`), and triggers an 11 s blackout if Redis restarts (`run_id` change). Loopback p50: `2.12 ms` vs `2.15 ms` memory.',
+      },
+      {
+        label: 'TLS 1.3 & mTLS (17 / 17 Checks)',
+        detail: 'Refuses plain HTTP, garbage, and TLS 1.2; cuts slow handshakes in `1.41 s` (`0.7 s` limit); revocation cuts open TLS sockets live (`172 µs`); bad cert/key mismatch aborts startup. Caveat: `ring` backend has no PQ key exchange yet.',
+      },
+    ],
+  },
+  {
     id: 'phase10-gateway-config',
-    category: 'Phase 10 Gateway',
+    category: 'Phase 10–11 Gateway',
     title: 'Phase 10 Rust Binaries & Default-Deny Config (`gateway.example.json`)',
     summary:
       'Real compiled binaries (`aineb-gateway`, `aineb-ra`, `aineb-tool`) replacing the standalone lab pieces. Unknown prefixes return 404; upstream receives fresh TCP connections with stripped credentials.',
@@ -44,23 +76,23 @@ export const CHEATSHEET_CARDS: CheatsheetCard[] = [
   },
   {
     id: 'phase10-nine-stage-pipeline',
-    category: 'Phase 10 Gateway',
-    title: '9-Stage `aineb-gateway` Request Path & 98/99 Mutation Score',
+    category: 'Phase 10–11 Gateway',
+    title: '10-Stage `aineb-gateway` Request Path & 111/112 Mutation Score',
     summary:
-      'Every inbound HTTP request passes through 9 ordered fail-closed checks in `phase10/server.rs`, proven by 35/35 gateway server mutants + 6/6 RA persistence mutants (98/99 total).',
-    formula: 'Parse -> Ed25519+PoP -> Revoke -> G9 Conn Bind -> Rate Limit -> Route (404) -> Taint/Canary -> Fresh Upstream / Honeypot -> Signed Audit',
+      'Every inbound request passes 10 ordered fail-closed checks (`TLS 1.3` -> `server.rs` -> `nonce_redis.rs`), proven by **111 / 112 mutations killed** across 8 groups.',
+    formula: 'TLS 1.3 -> Strict HTTP -> Token+PoP -> Shared Redis Nonce -> Revoke -> G9 Conn Bind -> Rate Limit -> Route (404) -> Taint/Canary -> Upstream/Sink -> Signed Audit',
     bullets: [
       {
         label: 'G9 One-Identity-Per-Connection',
-        detail: 'Binds the first authenticated agent/human pair to the TCP socket; switching identities on keep-alive returns 403 and drops the socket (closes IMP-03 by design).',
+        detail: 'Binds the first authenticated agent/human pair to the TCP/TLS socket; switching identities on keep-alive returns 403 and drops the socket (closes IMP-03 by design).',
       },
       {
         label: 'Minimal Public Errors (`verbose_errors: false`)',
         detail: 'Returns generic `{"error":"unauthorized"}` on 401 while writing the exact deny code only to the signed audit log.',
       },
       {
-        label: '98 / 99 Mutation Kill Proof',
-        detail: '35/35 server, 6/6 RA rollback (closing Q6), 4/4 IPv6, 23/23 Phase 8, 12/12 revocation, 18/19 token+replay (sole survivor harmless M7).',
+        label: '111 / 112 Mutation Kill Proof (`phase11/mutation_testing.json`)',
+        detail: '35/35 server, 7/7 Redis (`N1`–`N7`), 6/6 TLS/admin (`T1`–`T6`), 6/6 RA rollback (`Q6`), 4/4 IPv6, 23/23 Phase 8, 12/12 revocation, 18/19 token+replay.',
       },
     ],
   },

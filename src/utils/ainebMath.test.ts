@@ -21,6 +21,7 @@ import type { CourseModule, GateSimulationInput, SearchItem } from '../types/ain
 
 function baseGateInput(overrides: Partial<GateSimulationInput> = {}): GateSimulationInput {
   return {
+    tlsState: 'tls13',
     httpAttack: 'none',
     tokenValid: true,
     delegationTampered: false,
@@ -100,6 +101,44 @@ test('Phase 10 gateway defenses block HTTP smuggling, RA rollback, G9 identity s
   assert.equal(unknownRoute.decision, 'Deny');
   assert.equal(unknownRoute.denyReason, 'UnknownRoute404');
   assert.equal(unknownRoute.httpStatus, 404);
+});
+
+test('Phase 11 TLS 1.3 / mTLS and shared Redis 7 restart blackout & read-only checks all fail closed', () => {
+  const tls12 = evaluateAinebGate(baseGateInput({ tlsState: 'tls12_or_plain' }));
+  assert.equal(tls12.decision, 'Deny');
+  assert.equal(tls12.denyReason, 'TlsHandshakeRejected');
+  assert.equal(tls12.upstreamCalled, false);
+
+  const slowTls = evaluateAinebGate(baseGateInput({ tlsState: 'slow_handshake' }));
+  assert.equal(slowTls.decision, 'Deny');
+  assert.equal(slowTls.denyReason, 'TlsHandshakeRejected');
+  assert.equal(slowTls.httpStatus, 408);
+
+  const badCa = evaluateAinebGate(baseGateInput({ tlsState: 'mtls_bad_ca' }));
+  assert.equal(badCa.decision, 'Deny');
+  assert.equal(badCa.denyReason, 'MtlsCertRejected');
+  assert.equal(badCa.upstreamCalled, false);
+
+  const mtlsOk = evaluateAinebGate(baseGateInput({ tlsState: 'tls13_mtls_ok' }));
+  assert.equal(mtlsOk.decision, 'Allow');
+  assert.equal(mtlsOk.upstreamCalled, true);
+
+  const restartBlackout = evaluateAinebGate(
+    baseGateInput({ nonceStatus: 'redis_restart_blackout' })
+  );
+  assert.equal(restartBlackout.decision, 'Deny');
+  assert.equal(restartBlackout.denyReason, 'RedisRestartBlackout');
+  assert.equal(restartBlackout.httpStatus, 503);
+
+  const readOnly = evaluateAinebGate(baseGateInput({ nonceStatus: 'redis_readonly' }));
+  assert.equal(readOnly.decision, 'Deny');
+  assert.equal(readOnly.denyReason, 'RedisReadOnly');
+  assert.equal(readOnly.httpStatus, 503);
+
+  assert.ok(getEasyLabExplanation(tls12).headline.includes('TLS 1.3'));
+  assert.ok(getEasyLabExplanation(badCa).headline.includes('certificate'));
+  assert.ok(getEasyLabExplanation(restartBlackout).headline.includes('11-second'));
+  assert.ok(getEasyLabExplanation(readOnly).headline.includes('read-only'));
 });
 
 test('Phase 8 canary scanner catches raw, base64 blob, hex, and URL-encoded leaks and diverts to Honeypot Sink', () => {

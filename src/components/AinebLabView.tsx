@@ -13,6 +13,7 @@ import type {
   ReadingMode,
   RevocationAxis,
   RiskMode,
+  TlsConnectionState,
 } from '../types/aineb';
 import {
   NARROW_COOLDOWN_SECS,
@@ -33,6 +34,7 @@ interface AinebLabViewProps {
 }
 
 const DEFAULT_INPUT: GateSimulationInput = {
+  tlsState: 'tls13',
   httpAttack: 'none',
   tokenValid: true,
   delegationTampered: false,
@@ -158,6 +160,33 @@ const PRESETS: ScenarioPreset[] = [
       routeKnown: false,
     },
   },
+  {
+    id: 'tls12-rejected',
+    label: 'TLS 1.2 Rejected',
+    note: 'Phase 11 rustls refuses plain HTTP / TLS 1.2 (TL3–TL5)',
+    patch: {
+      ...DEFAULT_INPUT,
+      tlsState: 'tls12_or_plain',
+    },
+  },
+  {
+    id: 'mtls-wrong-ca',
+    label: 'mTLS Wrong CA',
+    note: 'Phase 11 mTLS refuses missing or untrusted client cert (TL8–TL9)',
+    patch: {
+      ...DEFAULT_INPUT,
+      tlsState: 'mtls_bad_ca',
+    },
+  },
+  {
+    id: 'redis-restart',
+    label: 'Redis Restart Blackout',
+    note: 'Phase 11 Redis run_id flip triggers 11 s 503 blackout (R7)',
+    patch: {
+      ...DEFAULT_INPUT,
+      nonceStatus: 'redis_restart_blackout',
+    },
+  },
 ];
 
 export const AinebLabView: React.FC<AinebLabViewProps> = ({
@@ -199,6 +228,8 @@ export const AinebLabView: React.FC<AinebLabViewProps> = ({
 
   const labNodes: DiagramNode[] = useMemo(() => {
     const preEngineBlocked =
+      result.denyReason === 'TlsHandshakeRejected' ||
+      result.denyReason === 'MtlsCertRejected' ||
       result.denyReason === 'HttpSmugglingBlocked' ||
       result.denyReason === 'BadSig' ||
       result.denyReason === 'DelegationSwapped' ||
@@ -209,6 +240,8 @@ export const AinebLabView: React.FC<AinebLabViewProps> = ({
       result.denyReason === 'BadPopGatewayMismatch' ||
       result.denyReason === 'Replay' ||
       result.denyReason === 'StoreUnavailable' ||
+      result.denyReason === 'RedisRestartBlackout' ||
+      result.denyReason === 'RedisReadOnly' ||
       result.denyReason === 'StaleFenceActive' ||
       result.denyReason === 'RaRollbackDetected' ||
       result.denyReason === 'UnknownRoute404';
@@ -223,17 +256,25 @@ export const AinebLabView: React.FC<AinebLabViewProps> = ({
             : 'rose';
 
     const frontTag =
-      input.httpAttack !== 'none'
-        ? 'HTTP 400/408'
-        : input.raLogRollback
-          ? 'ROLLBACK 503'
-          : input.raHeartbeatAgeMs >= STALE_FENCE_MS
-            ? 'FENCED'
-            : input.connectionIdentitySwitched
-              ? 'G9 BOUND'
-              : !input.routeKnown
-                ? '404 DENY'
-                : 'Phase 7–10';
+      input.tlsState === 'tls12_or_plain' || input.tlsState === 'slow_handshake'
+        ? 'TLS 1.3 ONLY'
+        : input.tlsState === 'mtls_bad_ca'
+          ? 'mTLS CA FAIL'
+          : input.httpAttack !== 'none'
+            ? 'HTTP 400/408'
+            : input.raLogRollback
+              ? 'ROLLBACK 503'
+              : input.raHeartbeatAgeMs >= STALE_FENCE_MS
+                ? 'FENCED'
+                : input.nonceStatus === 'redis_restart_blackout'
+                  ? 'REDIS 11s LOCK'
+                  : input.nonceStatus === 'redis_readonly'
+                    ? 'REDIS RO 503'
+                    : input.connectionIdentitySwitched
+                      ? 'G9 BOUND'
+                      : !input.routeKnown
+                        ? '404 DENY'
+                        : 'Phase 7–11';
 
     return [
       {
@@ -248,8 +289,8 @@ export const AinebLabView: React.FC<AinebLabViewProps> = ({
       },
       {
         id: 'idp',
-        label: 'HTTP + PoP + G9',
-        sublabel: preEngineBlocked ? result.denyReason : 'Parse + Ed25519 + Route ok',
+        label: 'TLS 1.3 + PoP + Redis',
+        sublabel: preEngineBlocked ? result.denyReason : 'TLS 1.3 + Redis 7 + G9 ok',
         kind: 'identity',
         tone: preEngineBlocked ? 'rose' : 'green',
         x: 305,
@@ -433,15 +474,15 @@ export const AinebLabView: React.FC<AinebLabViewProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
           <div>
             <div className="font-mono-tech text-xs text-[var(--muted)]">
-              Interactive Containment Lab · Phase 10 aineb-gateway (server.rs) + Taint/Risk/Canary Port
+              Interactive Containment Lab · Phase 10–11 aineb-gateway (TLS 1.3 + Redis 7 + server.rs)
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ink)] mt-1 text-balance">
               Costorah AINEB Security Gate Simulator
             </h1>
             <p className="text-sm text-[var(--muted)] mt-1 max-w-3xl">
               {readingMode === 'easy'
-                ? 'Click any scenario below to test what happens when an AI agent behaves normally, tries to leak a secret, gets tricked by a website, or uses a fake badge — and see the gate respond in plain English.'
-                : 'Trigger real Phases 7–10 scenarios — strict HTTP smuggling (400/408), delegation forgery (T14), cross-gateway PoP replay (T16), G9 connection binding, RA rollback & 300 ms stale fencing, default-deny 404 routing, lethal-trifecta taint, and encoded canary leaks.'}
+                ? 'Click any scenario below to test what happens when an AI agent connects over TLS 1.3, triggers a Redis restart blackout, tries to leak a secret, or uses a fake badge — and see the gate respond in plain English.'
+                : 'Trigger real Phases 7–11 scenarios — TLS 1.3 / mTLS admission (TL1–TL13), shared Redis 7 replay & run_id restart blackout (R1–R10), HTTP smuggling (400/408), T14/T16/G9, RA rollback, default-deny 404, lethal-trifecta taint, and encoded canary leaks.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0">
@@ -600,29 +641,54 @@ export const AinebLabView: React.FC<AinebLabViewProps> = ({
             {/* Panel 1: Phase 7 / 7b / 10 HTTP Parser, Identity, PoP & RA Fencing */}
             <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4 space-y-3.5">
               <h2 className="font-display text-base font-bold text-[var(--ink)]">
-                1. HTTP Parser, Identity, PoP &amp; RA Fence (Phases 7–10)
+                1. TLS 1.3, HTTP Parser, Identity, Redis 7 &amp; RA Fence (Phases 7–11)
               </h2>
 
-              <div>
-                <label
-                  htmlFor="http-attack-select"
-                  className="block font-mono-tech text-[11px] font-semibold text-[var(--muted)] mb-1"
-                >
-                  Phase 10 Strict HTTP Parser (server.rs · 22 attacks blocked)
-                </label>
-                <select
-                  id="http-attack-select"
-                  value={input.httpAttack}
-                  onChange={(e) =>
-                    updateInput({ httpAttack: e.target.value as HttpAttackKind })
-                  }
-                  className="w-full rounded-lg border border-[var(--line-strong)] bg-[var(--sheet)] px-2.5 py-1.5 font-mono-tech text-xs text-[var(--ink)]"
-                >
-                  <option value="none">Well-Formed HTTP/1.1 Request (Pass)</option>
-                  <option value="cl_te_smuggle">CL + TE Request Smuggling (400)</option>
-                  <option value="path_traversal">Path Traversal /.. or Null Byte (400)</option>
-                  <option value="slowloris">Slowloris Stalled Header Stream (408)</option>
-                </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="tls-state-select"
+                    className="block font-mono-tech text-[11px] font-semibold text-[var(--muted)] mb-1"
+                  >
+                    Phase 11 TLS 1.3 &amp; mTLS (rustls · 17/17)
+                  </label>
+                  <select
+                    id="tls-state-select"
+                    value={input.tlsState}
+                    onChange={(e) =>
+                      updateInput({ tlsState: e.target.value as TlsConnectionState })
+                    }
+                    className="w-full rounded-lg border border-[var(--line-strong)] bg-[var(--sheet)] px-2.5 py-1.5 font-mono-tech text-xs text-[var(--ink)]"
+                  >
+                    <option value="tls13">TLS 1.3 Negotiated (Pass)</option>
+                    <option value="tls13_mtls_ok">TLS 1.3 + Trusted mTLS CA (Pass)</option>
+                    <option value="tls12_or_plain">Plain HTTP / TLS 1.2 (Refused)</option>
+                    <option value="mtls_bad_ca">mTLS Missing / Wrong CA (Refused)</option>
+                    <option value="slow_handshake">Silent Slow Handshake (Cut @ 1.4s)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="http-attack-select"
+                    className="block font-mono-tech text-[11px] font-semibold text-[var(--muted)] mb-1"
+                  >
+                    Phase 10 Strict HTTP Parser (22 blocks)
+                  </label>
+                  <select
+                    id="http-attack-select"
+                    value={input.httpAttack}
+                    onChange={(e) =>
+                      updateInput({ httpAttack: e.target.value as HttpAttackKind })
+                    }
+                    className="w-full rounded-lg border border-[var(--line-strong)] bg-[var(--sheet)] px-2.5 py-1.5 font-mono-tech text-xs text-[var(--ink)]"
+                  >
+                    <option value="none">Well-Formed HTTP/1.1 (Pass)</option>
+                    <option value="cl_te_smuggle">CL + TE Smuggling (400)</option>
+                    <option value="path_traversal">Path Traversal /.. (400)</option>
+                    <option value="slowloris">Slowloris Stalled Stream (408)</option>
+                  </select>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -715,7 +781,7 @@ export const AinebLabView: React.FC<AinebLabViewProps> = ({
                     htmlFor="nonce-status"
                     className="block font-mono-tech text-[11px] font-semibold text-[var(--muted)] mb-1"
                   >
-                    Atomic Nonce Store (SET NX EX 11s)
+                    Shared Redis 7 Nonce Store (19/19)
                   </label>
                   <select
                     id="nonce-status"
@@ -725,9 +791,11 @@ export const AinebLabView: React.FC<AinebLabViewProps> = ({
                     }
                     className="w-full rounded-lg border border-[var(--line-strong)] bg-[var(--sheet)] px-2.5 py-1.5 font-mono-tech text-xs text-[var(--ink)]"
                   >
-                    <option value="fresh">Fresh Nonce (Allow)</option>
-                    <option value="replayed">Replayed Nonce (DENY:Replay)</option>
-                    <option value="store_down">Store Outage (Fail-Closed)</option>
+                    <option value="fresh">Fresh Nonce (Redis SET NX → Allow)</option>
+                    <option value="replayed">Cross-Replica Replay (401 R1/R3)</option>
+                    <option value="store_down">Redis Down (503 Fail-Closed R6)</option>
+                    <option value="redis_restart_blackout">Redis Restart run_id (11s 503 R7)</option>
+                    <option value="redis_readonly">Redis Read-Only (503 R10/N1)</option>
                   </select>
                 </div>
 

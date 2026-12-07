@@ -59,12 +59,28 @@ export interface RoadmapFeatureRow {
 
 export const VERIFIED_EVIDENCE_SUITES: EvidenceSuiteRow[] = [
   {
+    phase: 'Phase 11',
+    artifact: 'phase11_redis_results.json',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Cross-replica replay protection on real Redis 7 (`phase11/nonce_redis.rs`) with `run_id` restart blackout',
+    verifiedNumbers: '19 / 19 checks pass (`R1`–`R10`): cross-replica replay blocked (`401`), 16-thr × 2-rep = 1 served, down/READONLY (`R10`/`N1`) -> `503`, restart `run_id` triggers `11 s` blackout, loopback `p50 2.12 ms` vs `2.15 ms` memory; 7/7 mutants killed',
+    caveat: 'Single Redis 7 loopback instance (password only, no TLS to Redis, cluster failover untested); replicas ran in one process on 1-vCPU VM.',
+  },
+  {
+    phase: 'Phase 11',
+    artifact: 'phase11_tls_results.json',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Gateway TLS 1.3 termination (`rustls 0.23` / `ring`), optional mTLS CA admission, revocation over TLS & admin loopback guard',
+    verifiedNumbers: '17 / 17 checks pass (`TL1`–`TL13`): plain HTTP / garbage / TLS 1.2 refused, slow handshake cut @ `1.41 s`, live revoke cuts open TLS (`172 µs`), mTLS CA enforced, non-loopback admin blocked, `p50 2.40 ms` vs `2.17 ms` plain; 6/6 mutants killed',
+    caveat: '`ring` lacks post-quantum key exchange (needs `aws-lc-rs`); mTLS is admission control only (cert not bound to token agent ID); no cert hot-reload.',
+  },
+  {
     phase: 'Phase 10',
     artifact: 'phase10_gateway_results.json',
     evidenceClass: 'DEMONSTRATED',
     scope: 'Compiled Rust HTTP gateway (`aineb-gateway` / `server.rs`) over real loopback TCP',
     verifiedNumbers: '101 / 101 checks pass (16 auth, 30 http incl. 22 smuggling/traversal/slowloris attacks, 17 revocation, 24 prompt-injection story, 14 limits incl. 160-req concurrent soak = 0 allowed)',
-    caveat: 'Single 1-vCPU VM over loopback; no TLS termination yet; in-process nonce store.',
+    caveat: 'Single 1-vCPU VM over loopback; HTTP/1.1 client-side & HTTP/1.0 upstream; TLS & Redis added in Phase 11.',
   },
   {
     phase: 'Phase 10',
@@ -132,19 +148,19 @@ export const VERIFIED_EVIDENCE_SUITES: EvidenceSuiteRow[] = [
   },
   {
     phase: 'Cross-Phase',
-    artifact: 'phase10/mutation_testing.json',
+    artifact: 'phase11/mutation_testing.json',
     evidenceClass: 'DEMONSTRATED',
-    scope: '99 deliberate security breakages across server, RA persistence, IPv6, Phase 8, revocation, and token/replay',
-    verifiedNumbers: '98 / 99 KILLED (35/35 gateway server, 6/6 RA rollback closing Q6, 4/4 IPv6, 23/23 Phase 8, 12/12 revocation, 18/19 token+replay); sole survivor harmless duplicate M7',
-    caveat: 'Mutation sweeps run on single-host lab binaries; TLS, Redis cluster, and HA RA remain to be wired and mutated.',
+    scope: '112 deliberate security breakages across 8 subsystems (gateway, Redis, TLS/admin, RA persistence, IPv6, Phase 8, revocation, token/replay)',
+    verifiedNumbers: '111 / 112 KILLED (35/35 server, 7/7 Redis `N1`–`N7`, 6/6 TLS/admin `T1`–`T6`, 6/6 RA rollback `Q6`, 4/4 IPv6, 23/23 Phase 8, 12/12 revocation, 18/19 token+replay); sole survivor harmless duplicate',
+    caveat: 'Mutation sweeps run on single-host lab binaries; PQ TLS (`aws-lc-rs`), HA RA, Redis HA/TLS, and multi-host lab remain open.',
   },
   {
     phase: 'Production',
-    artifact: 'TLS + Redis Nonce + HA RA + Live IPv6 + AgentDojo',
+    artifact: 'PQ TLS + mTLS Bind + HA RA + Multi-Host + AgentDojo',
     evidenceClass: 'UNTESTED',
-    scope: 'Production hardening around `aineb-gateway`, multi-host WAN soak, live IPv6 wire test, and AgentDojo ASR/FPR/p99',
+    scope: 'Post-quantum `aws-lc-rs`, mTLS-to-identity binding, HA `aineb-ra`, Redis failover/TLS, live IPv6 wire test, multi-host WAN soak, and AgentDojo ASR/FPR/p99',
     verifiedNumbers: 'Not yet benchmarked in production topology',
-    caveat: 'Explicitly tracked as UNTESTED until TLS/Redis/HA/IPv6/AgentDojo runs produce committed result files.',
+    caveat: 'Explicitly tracked as UNTESTED until PQ TLS / HA / multi-host / live IPv6 / AgentDojo runs produce committed result files.',
   },
 ];
 
@@ -202,27 +218,27 @@ export const HONESTY_RULES: HonestyRule[] = [
   {
     number: '02',
     title: 'Every defense gets a deliberate-break test',
-    detail: 'A security test that cannot fail when its check is deleted does not count — verified via 98/99 mutation testing.',
+    detail: 'A security test that cannot fail when its check is deleted does not count — verified via 111/112 mutation testing across 8 groups.',
   },
   {
     number: '03',
     title: 'Known gaps stay visible until closed',
-    detail: 'Untested items (TLS, Redis cluster, HA RA, live IPv6, Envoy) stay explicitly listed rather than hidden behind green badges.',
+    detail: 'Phase 11 closed TLS 1.3 and shared Redis 7; remaining gaps (PQ TLS, mTLS identity bind, HA RA, Redis HA/TLS, multi-host, live IPv6) stay listed until proven.',
   },
 ];
 
 export const NOT_PROVEN_ITEMS: NotProvenItem[] = [
   {
     id: 'NP-01',
-    area: 'TLS Front-End for `aineb-gateway`',
-    gap: 'The compiled Phase 10 `aineb-gateway` speaks plaintext HTTP over loopback; there is no TLS termination inside `server.rs` yet.',
-    nextStep: 'Terminate TLS in front of `aineb-gateway` or embed `rustls` mTLS directly in `server.rs`.',
+    area: 'Post-Quantum TLS, mTLS Identity Binding & Cert Hot-Reload',
+    gap: 'Phase 11 added TLS 1.3 + optional mTLS (17/17 pass), but `ring` has no post-quantum key exchange, mTLS only gates connection admission (not bound to the token agent identity), and cert rotation requires a restart.',
+    nextStep: 'Switch rustls crypto backend to `aws-lc-rs` (`X25519MLKEM768`), bind client cert SAN/key to token agent ID, and add SIGHUP/hot cert reload.',
   },
   {
     id: 'NP-02',
-    area: 'Wired Shared Nonce Store (Redis)',
-    gap: 'The atomic `SET NX EX` shared nonce store is tested at library level (Phase 7b), but `server.rs` currently uses a per-process in-memory nonce table.',
-    nextStep: 'Wire a real networked Redis cluster into `aineb-gateway` and verify multi-replica fail-closed replay defense.',
+    area: 'Redis HA Failover & TLS to Redis',
+    gap: 'Phase 11 wired real Redis 7 shared replay protection (19/19 pass), but tested a single loopback instance with password-only auth (no TLS to Redis, no cluster/Sentinel failover).',
+    nextStep: 'Add TLS transport to Redis and verify Sentinel/Cluster failover plus restart blackout behavior across separate hosts.',
   },
   {
     id: 'NP-03',
@@ -239,8 +255,8 @@ export const NOT_PROVEN_ITEMS: NotProvenItem[] = [
   {
     id: 'NP-05',
     area: 'Multi-Host WAN Latency & Long Soak',
-    gap: 'All Phase 10 gateway (101/101) and revocation (5.3 ms p50) benchmarks ran on one 1-vCPU Linux 6.18 VM over loopback.',
-    nextStep: 'Run multi-host WAN revocation fanout, NTP clock-skew tests, and multi-hour soak benchmarks.',
+    gap: 'All Phase 10–11 gateway (101/101), Redis (19/19), TLS (17/17), and revocation (5.3 ms p50) benchmarks ran on one 1-vCPU Linux 6.18 VM over loopback (replicas were 2 instances in one process).',
+    nextStep: 'Run multi-host replicas with real network delay, NTP clock-skew tests, and multi-hour soak benchmarks.',
   },
   {
     id: 'NP-06',
@@ -347,7 +363,7 @@ export const BIVALVE_COMPARISON: BivalveComparisonRow[] = [
   {
     dimension: 'Audit & Evidence',
     bivalve: 'Claims input looked clean; no delegation-bound receipts',
-    aineb: 'Compiled Phase 10 `aineb-gateway` + dedicated KMS/HSM Ed25519 hash-chained receipts + per-tenant HMAC + 98/99 mutation testing + explicit Not-Proven list',
+    aineb: 'Compiled Phase 10–11 `aineb-gateway` (TLS 1.3 + Redis 7) + dedicated KMS/HSM Ed25519 hash-chained receipts + per-tenant HMAC + 111/112 mutation testing + explicit Not-Proven list',
   },
 ];
 
@@ -461,7 +477,7 @@ export function generateBlueprintMarkdown(): string {
       `| ${r.priority} | ${r.feature} | ${r.whyItBeatsBivalve} | ${r.effort} | ${r.status} |`
   ).join('\n');
 
-  return `# Costorah AINEB — Engineering Evidence & Architecture Spec (Phases 7–10)
+  return `# Costorah AINEB — Engineering Evidence & Architecture Spec (Phases 7–11)
 
 > **Core Thesis**: Bivalve asks *"what is the agent reading?"* (probabilistic detection). Costorah AINEB enforces *"where can the agent go and what effects can it trigger?"* (deterministic L7 + L4 containment first, detection second).
 
@@ -474,7 +490,7 @@ ${impLines}
 ### Three Rules to Keep It Honest
 ${rulesLines}
 
-## 2. Verified Evidence Matrix (Phases 7, 7b, 8, 9 & 10)
+## 2. Verified Evidence Matrix (Phases 7, 7b, 8, 9, 10 & 11)
 
 | Phase | Artifact | Evidence Class | Verified Measurements | Caveat |
 |---|---|---|---|---|
@@ -491,7 +507,7 @@ ${notProvenLines}
 ${roadmapLines}
 
 ## 5. Threat Model & Evaluation Plan
-- **Threats Covered**: HTTP smuggling/traversal/slowloris (22 attacks), G9 connection identity swap, durable RA epoch rollback (Q6), delegation swap (T14), cross-gateway PoP replay (T16), UDP/QUIC/IPv6/inherited-FD kernel bypass (C4), confused deputy / lethal trifecta, encoded canary exfiltration, threat-feed poisoning (P2-11), tool rug-pulls (P1-6).
+- **Threats Covered**: TLS 1.2 / plain HTTP downgrade & slow handshakes (17/17 checks), cross-replica replay & Redis restart/read-only failure (19/19 checks), HTTP smuggling/traversal/slowloris (22 attacks), G9 connection identity swap, durable RA epoch rollback (Q6), delegation swap (T14), cross-gateway PoP replay (T16), UDP/QUIC/IPv6/inherited-FD kernel bypass (C4), confused deputy / lethal trifecta, encoded canary exfiltration, threat-feed poisoning (P2-11), tool rug-pulls (P1-6).
 - **Target Metrics**: Attack Success Rate (ASR), False-Positive Rate (FPR), and p99 gateway latency evaluated on **AgentDojo**.
 `;
 }

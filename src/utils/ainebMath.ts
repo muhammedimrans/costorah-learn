@@ -215,7 +215,60 @@ export function evaluateAinebGate(
     };
   };
 
-  // 0. Strict HTTP parser (Phase 10 server.rs — 22 smuggling/malformed/slowloris checks)
+  // 0a. Phase 11 TLS 1.3 termination & optional mutual TLS (rustls 0.23 / ring)
+  if (
+    input.tlsState === 'tls12_or_plain' ||
+    input.tlsState === 'slow_handshake'
+  ) {
+    const isSlow = input.tlsState === 'slow_handshake';
+    const msg = isSlow
+      ? 'Silent TLS handshake cut off by header timeout (~1.4 s for 0.7 s limit; TL6).'
+      : 'Non-TLS 1.3 client (plain HTTP, garbage, or TLS 1.2) refused before HTTP parsing (TL3–TL5).';
+    traceSteps.push({
+      stage: '0a. TLS 1.3 Termination',
+      outcome: 'block',
+      detail: msg,
+    });
+    return buildResult(
+      'Deny',
+      'TlsHandshakeRejected',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      isSlow ? 408 : 426,
+      `Connection closed (TLS 1.3 required): ${msg}`
+    );
+  }
+  if (input.tlsState === 'mtls_bad_ca') {
+    const msg =
+      'Mutual TLS admission refused: client presented no certificate or a cert from an untrusted CA (TL8–TL9).';
+    traceSteps.push({
+      stage: '0a. TLS 1.3 Termination',
+      outcome: 'block',
+      detail: msg,
+    });
+    return buildResult(
+      'Deny',
+      'MtlsCertRejected',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      495,
+      `Connection closed (mTLS CA failed): ${msg}`
+    );
+  }
+  traceSteps.push({
+    stage: '0a. TLS 1.3 Termination',
+    outcome: 'pass',
+    detail:
+      input.tlsState === 'tls13_mtls_ok'
+        ? 'TLS 1.3 negotiated + mTLS client cert verified against configured CA (TL1/TL10).'
+        : 'TLS 1.3 negotiated via rustls 0.23 (plain HTTP & TLS 1.2 rejected; TL1–TL5).',
+  });
+
+  // 0b. Strict HTTP parser (Phase 10 server.rs — 22 smuggling/malformed/slowloris checks)
   if (input.httpAttack !== 'none') {
     const attackLabels: Record<Exclude<typeof input.httpAttack, 'none'>, { code: number; msg: string }> = {
       cl_te_smuggle: {
@@ -228,12 +281,12 @@ export function evaluateAinebGate(
       },
       slowloris: {
         code: 408,
-        msg: 'Header timeout (`header_timeout_ms: 10000`) closed slowloris connection before processing.',
+        msg: 'Header timeout (`header_timeout_ms`) closed slowloris connection before processing.',
       },
     };
     const info = attackLabels[input.httpAttack];
     traceSteps.push({
-      stage: '0. Strict HTTP Parser',
+      stage: '0b. Strict HTTP Parser',
       outcome: 'block',
       detail: info.msg,
     });
@@ -249,7 +302,7 @@ export function evaluateAinebGate(
     );
   }
   traceSteps.push({
-    stage: '0. Strict HTTP Parser',
+    stage: '0b. Strict HTTP Parser',
     outcome: 'pass',
     detail: 'Strict HTTP/1.1 framing, body cap (1 MiB), and path normalization passed.',
   });
@@ -403,9 +456,9 @@ export function evaluateAinebGate(
   }
   if (input.nonceStatus === 'store_down') {
     traceSteps.push({
-      stage: '4. Agent PoP & Nonce',
+      stage: '4. Agent PoP & Redis Nonce',
       outcome: 'block',
-      detail: 'Shared atomic nonce store unreachable -> fail-closed (StoreUnavailable).',
+      detail: 'Shared Redis 7 nonce store unreachable -> 503 fail-closed across all replicas (R6).',
     });
     return buildResult(
       'Deny',
@@ -415,14 +468,48 @@ export function evaluateAinebGate(
       'none',
       false,
       503,
-      'Denied (503 StoreUnavailable): Nonce store failure fails closed instead of allowing replays.'
+      'Denied (503 StoreUnavailable): Redis 7 outage fails closed on every replica; upstream untouched.'
+    );
+  }
+  if (input.nonceStatus === 'redis_restart_blackout') {
+    traceSteps.push({
+      stage: '4. Agent PoP & Redis Nonce',
+      outcome: 'block',
+      detail: `Redis run_id changed (restart wiped in-memory nonces) -> 503 blackout for ${NONCE_TTL_SECS} s so pre-restart requests expire (R7–R7e).`,
+    });
+    return buildResult(
+      'Deny',
+      'RedisRestartBlackout',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      503,
+      `Denied (503 Restart Blackout): Redis run_id changed; gateway refuses all traffic for ${NONCE_TTL_SECS} s until pre-restart PoP timestamps expire.`
+    );
+  }
+  if (input.nonceStatus === 'redis_readonly') {
+    traceSteps.push({
+      stage: '4. Agent PoP & Redis Nonce',
+      outcome: 'block',
+      detail: 'Redis 7 reachable but READ-ONLY (SET NX EX refused) -> 503 fail-closed (R10 / mutant N1).',
+    });
+    return buildResult(
+      'Deny',
+      'RedisReadOnly',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      503,
+      'Denied (503 RedisReadOnly): Redis refused write (READONLY replica); gateway fails closed instead of allowing replays.'
     );
   }
   if (input.nonceStatus === 'replayed') {
     traceSteps.push({
-      stage: '4. Agent PoP & Nonce',
+      stage: '4. Agent PoP & Redis Nonce',
       outcome: 'block',
-      detail: `Duplicate nonce rejected by atomic SET NX EX (TTL ${NONCE_TTL_SECS}s).`,
+      detail: `Duplicate nonce rejected across gateway replicas by shared Redis SET NX EX (TTL ${NONCE_TTL_SECS} s; R1/R3).`,
     });
     return buildResult(
       'Deny',
@@ -432,13 +519,13 @@ export function evaluateAinebGate(
       'none',
       false,
       401,
-      'Denied (401 Replay): Nonce already consumed inside the 11 s replay window.'
+      'Denied (401 Replay): Nonce already consumed on replica A inside the 11 s Redis TTL window.'
     );
   }
   traceSteps.push({
-    stage: '4. Agent PoP & Nonce',
+    stage: '4. Agent PoP & Redis Nonce',
     outcome: 'pass',
-    detail: 'Agent Ed25519 PoP matches method, path, SHA-256(body), gw_id, and fresh nonce.',
+    detail: 'Agent Ed25519 PoP verified + fresh nonce recorded in shared Redis 7 (SET NX EX 11 s; p50 2.12 ms).',
   });
 
   // 5. Default-deny route table (Phase 10 IMP-01 — routing runs AFTER auth)

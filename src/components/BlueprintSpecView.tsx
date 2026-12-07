@@ -50,7 +50,7 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
   };
 
   const tabs: Array<{ id: BlueprintTab; label: string }> = [
-    { id: 'evidence', label: '01. Verified Evidence (Phases 7–10)' },
+    { id: 'evidence', label: '01. Verified Evidence (Phases 7–11)' },
     { id: 'mapping', label: '02. Bivalve vs. AINEB & Sitemap' },
     { id: 'roadmap', label: '03. P0–P2 Roadmap & Spec' },
     { id: 'visual', label: '04. Drafting-Paper System' },
@@ -63,13 +63,13 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
           <div>
             <div className="font-mono-tech text-xs text-[var(--muted)]">
-              Engineering Audit · Repo: muhammedimrans/Costorah_AINEB (Phases 1–10)
+              Engineering Audit · Repo: muhammedimrans/Costorah_AINEB (Phases 1–11)
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ink)] mt-1 text-balance">
               Costorah AINEB Evidence Matrix &amp; Architecture Spec
             </h1>
             <p className="text-sm text-[var(--muted)] mt-1 max-w-3xl">
-              Every verified Rust 1.75 &amp; Linux 6.18 measurement, the compiled Phase 10 aineb-gateway (101/101 E2E, 16/16 real-binary smoke), the 98/99 mutation kill score, evidence-based IMP-01–06 verdicts, and what is still open.
+              Every verified Rust &amp; Linux 6.18 measurement: Phase 10 gateway (101/101 E2E, 16/16 smoke), Phase 11 shared Redis 7 (19/19) &amp; TLS 1.3/mTLS (17/17), the 111/112 mutation kill score, IMP-01–06 verdicts, and what is still open.
             </p>
           </div>
 
@@ -136,13 +136,13 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
               <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
                 <div className="font-mono-tech text-[11px] text-[var(--muted)]">
-                  Phase 10 Real Rust Gateway
+                  Phase 10–11 Rust Gateway
                 </div>
                 <div className="font-mono-tech text-xl font-bold text-[var(--ink)] mt-1">
-                  101/101 · 16/16
+                  153 / 153 Pass
                 </div>
                 <p className="text-xs text-[var(--ink-2)] mt-1">
-                  E2E TCP checks (22 HTTP attacks, 160-req soak) &amp; real-binary smoke with RA restart.
+                  101 E2E TCP, 16 live-binary smoke, 19 real Redis 7 replay, and 17 TLS 1.3 / mTLS checks.
                 </p>
               </div>
               <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
@@ -153,18 +153,18 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
                   5.3 ms · 2.6 ms p50
                 </div>
                 <p className="text-xs text-[var(--ink-2)] mt-1">
-                  6,000 TCP sockets (12.9 ms max, 300.6 ms fence) &amp; 30 kernel sockets (0.17 ms freeze).
+                  6,000 TCP sockets (12.9 ms max, live TLS cut @ 172 µs) &amp; 30 kernel sockets (0.17 ms freeze).
                 </p>
               </div>
               <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
                 <div className="font-mono-tech text-[11px] text-[var(--muted)]">
-                  Phase 8 Containment &amp; Phase 9 Kernel
+                  Phase 11 Redis 7 &amp; TLS 1.3
                 </div>
                 <div className="font-mono-tech text-xl font-bold text-[var(--ink)] mt-1">
-                  69/69 · 6 MB (82 ns)
+                  2.12 ms · 2.40 ms
                 </div>
                 <p className="text-xs text-[var(--ink-2)] mt-1">
-                  Taint/Risk/Canary/Audit pass + C4 cuts bypasses 9 → 2 root-only; 64K BPF map.
+                  Redis p50 (~0 overhead vs memory, 11 s restart blackout) &amp; TLS 1.3 conn p50 (1.41 s slow-cut).
                 </p>
               </div>
               <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
@@ -172,10 +172,10 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
                   Mutation Testing Proof
                 </div>
                 <div className="font-mono-tech text-xl font-bold text-[var(--green-3)] mt-1">
-                  98 / 99 Killed
+                  111 / 112 Killed
                 </div>
                 <p className="text-xs text-[var(--ink-2)] mt-1">
-                  35/35 server, 6/6 RA rollback (Q6 closed), 4/4 IPv6, 23/23 Ph8, 12/12 rev, 18/19 tok.
+                  35/35 srv, 7/7 Redis, 6/6 TLS, 6/6 RA (Q6), 4/4 v6, 23/23 Ph8, 12/12 rev, 18/19 tok.
                 </p>
               </div>
             </div>
@@ -313,7 +313,9 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
                     What Is Still Open / NOT Proven (Read Before Trusting Any Number)
                   </h2>
                   <p className="text-xs text-[var(--ink-2)] mt-1">
-                    Taken directly from phase10/README.md and phase9_bypass_results.json. Costorah AINEB refuses to disguise single-VM loopback tests as production guarantees.
+                    {renderInlineRichText(
+                      'Taken directly from `phase11/README.md` and `phase11/UPDATE_tls_and_shared_nonce_store.md`. Costorah AINEB refuses to disguise single-VM loopback tests as production guarantees.'
+                    )}
                   </p>
                 </div>
               </div>
@@ -375,7 +377,7 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
 
             <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
               <h2 className="font-display text-lg font-bold text-[var(--ink)] mb-3">
-                Costorah AINEB Interactive Curriculum Sitemap (6 Modules · 13 Lessons)
+                Costorah AINEB Interactive Curriculum Sitemap ({COURSE_MODULES.length} Modules · {COURSE_MODULES.reduce((acc, m) => acc + m.lessons.length, 0)} Lessons)
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {COURSE_MODULES.map((mod) => (

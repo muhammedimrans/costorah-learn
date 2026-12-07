@@ -51,9 +51,9 @@ export const EASY_MODULE_SUMMARIES: Record<
   },
   'evidence-and-horizon': {
     easyBlurb:
-      'Seeing the real compiled Rust gateway run live, how we tried to break it 99 ways, and what is coming next.',
+      'Seeing the real Rust gateway with TLS 1.3 and shared Redis 7 run live, how we tried to break it 112 ways, and what is still open.',
     techBlurb:
-      'Phase 10 Rust binaries (101/101 E2E, 16/16 smoke), 98/99 mutation kill proof, IMP-01–06 verdicts, open gaps, and P0–P2 roadmap.',
+      'Phase 10–11 Rust binaries (101 E2E, 16 smoke, 19 Redis 7, 17 TLS 1.3), 111/112 mutation kill proof, IMP-01–06 verdicts, open gaps, and P0–P2 roadmap.',
   },
 };
 
@@ -528,35 +528,76 @@ export const EASY_LESSONS: Record<string, EasyLessonContent> = {
     },
   },
 
-  'mutation-testing-honest-limits': {
+  'phase11-redis-tls': {
     subtitle:
-      'How we deliberately broke our own defenses 99 ways to prove our tests actually work — and the exact gaps still open.',
+      'How Phase 11 added shared cross-server replay protection on real Redis 7 and encrypted TLS 1.3 doors directly into the Rust gateway.',
     objectives: [
-      'Understand mutation testing in plain language ("testing the tests")',
-      'Learn the 3 simple rules that keep engineering claims honest',
-      'See clearly what is already proven versus what still needs production hardening',
+      'Understand how a shared Redis ledger stops stolen requests from being replayed at a second gate — even if Redis restarts',
+      'See how a deliberate break test caught a read-only Redis edge case and forced a fail-closed 503 check',
+      'Learn how TLS 1.3 encryption, optional client certificates, slow-handshake cutoffs, and loopback admin locks protect the doorway',
     ],
     steps: {
       1: {
-        heading: 'Breaking the code 99 ways on purpose to verify the tests',
-        analogyTitle: 'Testing smoke alarms by lighting real smoke',
+        heading: 'A shared ticket puncher (Redis 7) that even survives a sudden reboot',
+        analogyTitle: 'Shared stadium turnstiles with an automatic fire-drill pause',
         analogy:
-          'A green dashboard means nothing if the alarm battery is dead. We deliberately broke 99 individual security checks one by one to make sure the test suite screamed every time.',
+          'If two gates only keep paper lists in their own booths, someone could scan a ticket at Gate A and reuse it at Gate B. Connecting both gates to one real Redis 7 computer means Gate B instantly rejects the copy — and if Redis suddenly reboots and forgets its memory, both gates automatically lock shut for 11 seconds until every old ticket expires.',
         paragraphs: [
-          '98 out of 99 deliberate breakages were caught immediately across the gateway server (35/35), revocation persistence (6/6), IPv6 logic (4/4), taint/risk/canaries (23/23), revocation push (12/12), and token/replay checks (18/19).',
-          'This process caught two real test blind spots during development — including one where nothing verified the gateway stayed closed while catching up on revocations — and both were fixed immediately.',
+          'All 19 checks passed against a real Redis 7 server: replays across two gateway copies were blocked, 16 simultaneous threads trying to double-spend one request only got 1 through, and loopback speed stayed right around 2.1 ms.',
+          'If Redis goes offline, rejects writes (read-only mode — an edge case caught by mutation testing!), or restarts with a brand-new server ID, every gateway fails closed with HTTP 503 instead of guessing.',
         ],
         takeaway:
-          '98 / 99 caught proves the tests genuinely guard the code rather than rubber-stamping it.',
+          'Shared Redis stops cross-server replays, and automatic restart blackouts make sure a wiped memory never re-opens old requests.',
       },
       2: {
-        heading: 'Honest engineering: clearly listing what is still open',
-        analogyTitle: 'A clear inspection checklist with zero hidden footnotes',
+        heading: 'Encrypted TLS 1.3 doors, optional client badges & loopback admin lock',
+        analogyTitle: 'Armored tunnel + verified building pass',
         analogy:
-          'Good security teams never pretend a single-machine lab test equals a global production rollout. Every remaining gap stays written in plain sight until closed.',
+          'Phase 11 wrapped the gateway doorway in modern TLS 1.3 encryption so eavesdroppers cannot read traffic, older weak TLS 1.2 or plain HTTP callers are slammed shut, silent slow callers are hung up in 1.4 seconds, and hitting "Revoke" cuts an active encrypted connection immediately.',
         paragraphs: [
-          'Eight production items remain open and explicitly tracked: adding TLS encryption in front of the gateway, wiring the shared Redis replay store into the server binary, running high-availability redundant revocation servers, moving keys into hardware HSM/TPM vaults, testing across multiple hosts, live IPv6 wire tests, live Envoy testing, and porting the Linux C eBPF script to Rust.',
-          'Every rule follows our 3 honesty principles: no PASS without a result file, every defense gets a deliberate-break test, and open gaps stay visible until closed.',
+          'All 17 TLS checks passed: plain HTTP, garbage packets, TLS 1.2 clients, and missing or wrong-CA client certificates (in mutual TLS mode) were all refused. Bad certificate files stop the server from starting, and the admin port refuses to listen on public networks unless explicitly unlocked.',
+          'Honest limits still open: the current crypto library does not yet include post-quantum key exchange, mutual TLS checks who may connect but is not yet tied to the agent’s token name, and rotating a certificate requires a restart.',
+        ],
+        takeaway:
+          'The gateway now speaks strict TLS 1.3 + optional mTLS natively, with every remaining crypto gap tracked openly.',
+        changes: [
+          '19 / 19 real Redis 7 checks & 17 / 17 TLS 1.3 checks passed',
+          '13 / 13 new Phase 11 break-checks (7 Redis + 6 TLS/admin) caught',
+          'Slow silent handshakes cut off in 1.41 s; revocation cuts active TLS live',
+        ],
+      },
+    },
+  },
+
+  'mutation-testing-honest-limits': {
+    subtitle:
+      'How we deliberately broke our own defenses 112 ways to prove our tests actually work — and the exact gaps still open after Phase 11.',
+    objectives: [
+      'Understand mutation testing in plain language ("testing the tests") across all 8 groups (111/112 caught)',
+      'Learn the 3 simple rules that keep engineering claims honest',
+      'See clearly what Phase 11 finished (Redis 7 & TLS 1.3) versus what still needs production hardening',
+    ],
+    steps: {
+      1: {
+        heading: 'Breaking the code 112 ways on purpose to verify the tests',
+        analogyTitle: 'Testing smoke alarms by lighting real smoke',
+        analogy:
+          'A green dashboard means nothing if the alarm battery is dead. We deliberately broke 112 individual security checks one by one — including 7 Redis and 6 TLS/admin checks in Phase 11 — to make sure the test suite screamed every time.',
+        paragraphs: [
+          '111 out of 112 deliberate breakages were caught immediately across all 8 groups: gateway server (35/35), Redis replay store (7/7), TLS & admin guard (6/6), revocation persistence (6/6), IPv6 logic (4/4), taint/risk/canaries (23/23), revocation push (12/12), and token/replay checks (18/19).',
+          'This discipline caught 3 real test blind spots during development — including read-only Redis handling (`N1`) and catching up after an authority restart (`Q6`) — and every single one was fixed with a new test.',
+        ],
+        takeaway:
+          '111 / 112 caught proves the tests genuinely guard the code rather than rubber-stamping it.',
+      },
+      2: {
+        heading: 'Honest engineering: what Phase 11 finished vs. what is still open',
+        analogyTitle: 'Checking off finished rooms while keeping the rest of the punch list visible',
+        analogy:
+          'Phase 11 checked off two huge items — shared Redis replay protection and TLS 1.3 encryption — while keeping every remaining gap written in plain sight until built and measured.',
+        paragraphs: [
+          'Still open before full production: post-quantum TLS key exchange, tying mTLS certificates directly to agent token identity, hot-reloading certificates without restart, redundant high-availability Redis and Revocation Authorities, hardware HSM/TPM key vaults, multi-machine network tests, live IPv6 wire tests, Envoy testing, and porting the Linux C eBPF script to Rust.',
+          'Every claim follows our 3 honesty rules: no PASS without a result file, every defense gets a deliberate-break test, and open gaps stay visible until closed.',
         ],
         takeaway:
           'Trust comes from proving what works AND honestly naming what isn’t built yet.',
@@ -566,24 +607,24 @@ export const EASY_LESSONS: Record<string, EasyLessonContent> = {
 
   'unified-gateway-and-horizon': {
     subtitle:
-      'Where Costorah AINEB goes next: deeper tool rules, hardware trust, and benchmark testing.',
+      'Where Costorah AINEB goes next after Phase 11: post-quantum TLS, redundant authorities, deeper tool rules, and benchmark testing.',
     objectives: [
-      'See the immediate production checklist (TLS, Redis, HA, Rust eBPF)',
+      'See the immediate post-Phase-11 checklist (post-quantum TLS, mTLS identity bind, HA authority, hardware keys, multi-machine lab)',
       'Understand next-generation upgrades like Biscuit tokens, Cedar policies, and MCP tool pinning',
       'Learn how AgentDojo benchmarks will measure real-world security and speed',
     ],
     steps: {
       1: {
-        heading: 'Next up: fine-grained tool rules & stopping sneaky tool swaps',
-        analogyTitle: 'Checking not just which store you entered, but every item in your cart',
+        heading: 'Next up: post-quantum TLS, redundant servers & fine-grained tool rules',
+        analogyTitle: 'Upgrading the locks and checking every item in the cart',
         analogy:
-          'Once the doors and badges are solid, the next layer checks exact tool arguments (Cedar policies), locks down tool descriptions so a server can’t secretly rewrite a tool’s behavior (MCP pinning), and lets parent agents hand child agents narrower sub-badges (Biscuit tokens).',
+          'Now that TLS 1.3 and shared Redis 7 are working, the next layer upgrades TLS to post-quantum math, ties client certificates to agent identities, adds backup Revocation Authorities, and checks exact tool arguments (Cedar policies) plus tool-definition locking (MCP pinning).',
         paragraphs: [
-          'Immediate production steps add TLS encryption, a shared Redis nonce store across multiple gateways, redundant Revocation Authorities, and a compiled Rust eBPF daemon.',
-          'On top of that, P1 upgrades add WebAuthn hardware-key human approvals ("sign what you see") and argument-level firewalls.',
+          'Immediate next engineering steps: post-quantum TLS (`aws-lc-rs`), binding mTLS certs to token identities, high-availability Revocation Authority failover, HSM/TPM key storage, and real multi-machine load tests.',
+          'On top of that, P1 upgrades add offline-narrowed Biscuit tokens, WebAuthn hardware-key human approvals ("sign what you see"), and argument-level firewalls.',
         ],
         takeaway:
-          'The core gate is built and tested; next comes production clustering and finer tool-level rules.',
+          'With TLS 1.3 and shared Redis verified, next comes post-quantum transport, high availability, and finer tool-level rules.',
       },
       2: {
         heading: 'Long-term horizon: hardware attestation, quantum-safe logs & benchmarks',
@@ -633,6 +674,18 @@ export function getEasyLabExplanation(result: GateSimulationResult): {
   }
 
   switch (result.denyReason) {
+    case 'TlsHandshakeRejected':
+      return {
+        headline: 'Slammed the door — only modern TLS 1.3 connections are allowed',
+        plainEnglish:
+          'The caller tried to connect with unencrypted HTTP, older TLS 1.2, garbage data, or stalled halfway through the handshake. The gateway dropped the connection before reading any request.',
+      };
+    case 'MtlsCertRejected':
+      return {
+        headline: 'Rejected untrusted client certificate (mutual TLS)',
+        plainEnglish:
+          'When mutual TLS is turned on, only clients holding a valid certificate signed by your trusted authority may connect. A missing or wrong-CA certificate is refused immediately.',
+      };
     case 'HttpSmugglingBlocked':
       return {
         headline: 'Blocked malformed web traffic (HTTP smuggling / slowloris)',
@@ -675,17 +728,29 @@ export function getEasyLabExplanation(result: GateSimulationResult): {
         plainEnglish:
           'This request’s signature was meant for a different gateway group. Replaying a stolen request here is rejected automatically.',
       };
+    case 'RedisRestartBlackout':
+      return {
+        headline: '11-second safety blackout — Redis restarted and wiped its memory',
+        plainEnglish:
+          'Because Redis forgot which one-time ticket numbers were already used, the gateway automatically paused all traffic for 11 seconds until every pre-restart request expired safely.',
+      };
+    case 'RedisReadOnly':
+      return {
+        headline: 'Locked closed — Redis is read-only and cannot record used tickets',
+        plainEnglish:
+          'Redis answered, but refused to save the new one-time serial number (read-only replica). Rather than letting replays slip past, the gateway failed closed with 503.',
+      };
     case 'Replay':
     case 'StoreUnavailable':
       return {
         headline:
           result.denyReason === 'Replay'
-            ? 'Blocked duplicate replay of an already-used request'
-            : 'Locked closed because the replay-checker is offline',
+            ? 'Blocked duplicate replay across gateway replicas'
+            : 'Locked closed because the shared Redis replay-checker is offline',
         plainEnglish:
           result.denyReason === 'Replay'
-            ? 'That one-time request serial number was already used once, so the copy was rejected.'
-            : 'The shared one-time-number store is unreachable, so the gate failed closed rather than guessing.',
+            ? 'That one-time request serial number was already recorded in shared Redis 7 on another gateway replica, so the copy was rejected.'
+            : 'The shared Redis 7 store is unreachable, so every gateway replica failed closed (503) rather than guessing.',
       };
     case 'ApprovalInvalid':
       return {
