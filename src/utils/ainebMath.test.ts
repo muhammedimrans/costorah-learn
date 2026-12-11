@@ -21,16 +21,21 @@ import type { CourseModule, GateSimulationInput, SearchItem } from '../types/ain
 
 function baseGateInput(overrides: Partial<GateSimulationInput> = {}): GateSimulationInput {
   return {
-    tlsState: 'tls13',
+    tlsState: 'tls13_pq_hybrid',
     httpAttack: 'none',
+    agentTier: 'native_pop',
     tokenValid: true,
     delegationTampered: false,
     gatewayMatchesPop: true,
     nonceStatus: 'fresh',
+    adminBlocked: false,
     revocationAxis: 'none',
     connectionIdentitySwitched: false,
     raLogRollback: false,
     raHeartbeatAgeMs: 42,
+    wafState: 'clean',
+    mcpState: 'pinned_ok',
+    watchOnlyRollout: false,
     routeKnown: true,
     untrustedSeen: false,
     sensitiveSeen: false,
@@ -139,6 +144,91 @@ test('Phase 11 TLS 1.3 / mTLS and shared Redis 7 restart blackout & read-only ch
   assert.ok(getEasyLabExplanation(badCa).headline.includes('certificate'));
   assert.ok(getEasyLabExplanation(restartBlackout).headline.includes('11-second'));
   assert.ok(getEasyLabExplanation(readOnly).headline.includes('read-only'));
+});
+
+test('Phases 12–19 PQ TLS, Coraza WAF, MCP pinning, DLP, SaaS tiers, Admin Block, and Watch-Only rollout behave accurately', () => {
+  const pqReq = evaluateAinebGate(
+    baseGateInput({ tlsState: 'tls13_classical_only_rejected' })
+  );
+  assert.equal(pqReq.decision, 'Deny');
+  assert.equal(pqReq.denyReason, 'PqHybridRequired');
+  assert.equal(pqReq.httpStatus, 426);
+
+  const pqOk = evaluateAinebGate(baseGateInput({ tlsState: 'tls13_pq_hybrid' }));
+  assert.equal(pqOk.decision, 'Allow');
+  assert.equal(pqOk.receipt.txnTokenIssued, true);
+
+  const wafBlock = evaluateAinebGate(baseGateInput({ wafState: 'enforce_block' }));
+  assert.equal(wafBlock.decision, 'Deny');
+  assert.equal(wafBlock.denyReason, 'WafBlocked');
+  assert.equal(wafBlock.httpStatus, 403);
+
+  const rugPull = evaluateAinebGate(baseGateInput({ mcpState: 'rug_pull_changed' }));
+  assert.equal(rugPull.decision, 'Deny');
+  assert.equal(rugPull.denyReason, 'McpRugPullBlocked');
+
+  const dlpBlock = evaluateAinebGate(baseGateInput({ mcpState: 'dlp_secret_leak' }));
+  assert.equal(dlpBlock.decision, 'Deny');
+  assert.equal(dlpBlock.denyReason, 'DlpBlocked');
+
+  // Phase 16 SaaS DPoP starts tainted so WriteIrreversible requires StepUp even when untrustedSeen=false
+  const saasWrite = evaluateAinebGate(
+    baseGateInput({ agentTier: 'saas_dpop', effect: 'WriteIrreversible' })
+  );
+  assert.equal(saasWrite.decision, 'StepUp');
+  assert.equal(saasWrite.lethalTrifectaActive, true);
+  assert.ok(saasWrite.receipt.taintFlags.includes('SAAS_TAINTED_START'));
+
+  const saasBadIp = evaluateAinebGate(
+    baseGateInput({ agentTier: 'saas_bearer_bad_ip' })
+  );
+  assert.equal(saasBadIp.decision, 'Deny');
+  assert.equal(saasBadIp.denyReason, 'PlatformTierRejected');
+
+  // Phase 18 reversible Admin Block
+  const adminBlock = evaluateAinebGate(baseGateInput({ adminBlocked: true }));
+  assert.equal(adminBlock.decision, 'Deny');
+  assert.equal(adminBlock.denyReason, 'AdminBlocked');
+  assert.equal(adminBlock.httpStatus, 401);
+
+  // Phase 19 Watch-Only logs would_hold / would_deny on policy rules, but ALWAYS enforces AdminBlock & BadSig
+  const watchHold = evaluateAinebGate(
+    baseGateInput({
+      watchOnlyRollout: true,
+      untrustedSeen: true,
+      sensitiveSeen: true,
+      effect: 'Money',
+    })
+  );
+  assert.equal(watchHold.decision, 'Allow');
+  assert.equal(watchHold.watchOnlyBypass, 'would_hold');
+  assert.equal(watchHold.receipt.watchOnlyTag, 'would_hold');
+
+  const watchWaf = evaluateAinebGate(
+    baseGateInput({ watchOnlyRollout: true, wafState: 'enforce_block' })
+  );
+  assert.equal(watchWaf.decision, 'Allow');
+  assert.equal(watchWaf.watchOnlyBypass, 'would_deny');
+
+  const watchStillBlocksAdmin = evaluateAinebGate(
+    baseGateInput({ watchOnlyRollout: true, adminBlocked: true })
+  );
+  assert.equal(watchStillBlocksAdmin.decision, 'Deny');
+  assert.equal(watchStillBlocksAdmin.denyReason, 'AdminBlocked');
+
+  const watchStillBlocksBadSig = evaluateAinebGate(
+    baseGateInput({ watchOnlyRollout: true, tokenValid: false })
+  );
+  assert.equal(watchStillBlocksBadSig.decision, 'Deny');
+  assert.equal(watchStillBlocksBadSig.denyReason, 'BadSig');
+
+  // Verify Easy Mode explanations exist for new Phase 12-19 verdicts
+  assert.ok(getEasyLabExplanation(pqReq).headline.length > 5);
+  assert.ok(getEasyLabExplanation(wafBlock).headline.length > 5);
+  assert.ok(getEasyLabExplanation(rugPull).headline.length > 5);
+  assert.ok(getEasyLabExplanation(dlpBlock).headline.length > 5);
+  assert.ok(getEasyLabExplanation(adminBlock).headline.length > 5);
+  assert.ok(getEasyLabExplanation(watchHold).headline.includes('Watch-Only'));
 });
 
 test('Phase 8 canary scanner catches raw, base64 blob, hex, and URL-encoded leaks and diverts to Honeypot Sink', () => {
@@ -254,7 +344,58 @@ test('calculateCourseProgress and filterSearchItems stay deterministic', () => {
   assert.equal(filterSearchItems(items, 'nonexistent-xyz').length, 0);
 });
 
-test('Easy Mode provides 100% coverage for all modules, lessons, steps, and Lab verdicts', () => {
+test('Phase 22 Envoy 1.31.0, OPA v1.23.2 AuthZEN, and Meta Llama Prompt Guard 2 rules behave accurately', () => {
+  const envoyPool = evaluateAinebGate(
+    baseGateInput({ frontProxy: 'envoy_shared_pool' })
+  );
+  assert.equal(envoyPool.decision, 'Deny');
+  assert.equal(envoyPool.denyReason, 'ConnectionIdentitySwitch');
+  assert.equal(envoyPool.httpStatus, 403);
+  assert.equal(envoyPool.upstreamCalled, false);
+
+  const envoySlashes = evaluateAinebGate(
+    baseGateInput({ frontProxy: 'envoy_merge_slashes' })
+  );
+  assert.equal(envoySlashes.decision, 'Deny');
+  assert.equal(envoySlashes.denyReason, 'EnvoyMergeSlashesBadPop');
+  assert.equal(envoySlashes.httpStatus, 401);
+
+  const opaDeny = evaluateAinebGate(
+    baseGateInput({ policyEngine: 'opa_authzen_deny' })
+  );
+  assert.equal(opaDeny.decision, 'Deny');
+  assert.equal(opaDeny.denyReason, 'OpaAuthzenDenied');
+  assert.equal(opaDeny.httpStatus, 403);
+
+  const opaDown = evaluateAinebGate(
+    baseGateInput({ policyEngine: 'opa_authzen_down', watchOnlyRollout: true })
+  );
+  assert.equal(opaDown.decision, 'Deny');
+  assert.equal(opaDown.denyReason, 'OpaAuthzenUnavailable');
+  assert.equal(opaDown.httpStatus, 403);
+
+  const pg2Flagged = evaluateAinebGate(
+    baseGateInput({ promptGuard: 'pg2_86m_flagged', effect: 'Money' })
+  );
+  assert.equal(pg2Flagged.decision, 'StepUp');
+  assert.ok(pg2Flagged.receipt.taintFlags.includes('CLASSIFIER:0.956'));
+  assert.equal(pg2Flagged.upstreamCalled, false);
+
+  const pg2Down = evaluateAinebGate(
+    baseGateInput({ promptGuard: 'pg2_sidecar_down', effect: 'WriteIrreversible' })
+  );
+  assert.equal(pg2Down.decision, 'StepUp');
+  assert.ok(pg2Down.receipt.taintFlags.includes('CLASSIFIER_UNAVAILABLE_UNCHECKED'));
+
+  assert.ok(getEasyLabExplanation(envoySlashes).headline.includes('Envoy'));
+  assert.ok(getEasyLabExplanation(opaDeny).headline.includes('OPA'));
+  assert.ok(getEasyLabExplanation(opaDown).headline.includes('OPA'));
+});
+
+test('Easy Mode provides 100% coverage for all 9 modules, 25 lessons, steps, and Lab verdicts', () => {
+  assert.equal(COURSE_MODULES.length, 9);
+  assert.equal(ALL_LESSONS.length, 25);
+
   for (const mod of COURSE_MODULES) {
     const summary = EASY_MODULE_SUMMARIES[mod.id];
     assert.ok(summary, `missing easy module summary for ${mod.id}`);

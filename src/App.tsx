@@ -16,10 +16,13 @@ import { StepTimeline } from './components/StepTimeline';
 import { GuideRail } from './components/GuideRail';
 import { OverviewView } from './components/OverviewView';
 import { AinebLabView } from './components/AinebLabView';
+import { ConsoleUiView } from './components/ConsoleUiView';
 import { CheatsheetsView } from './components/CheatsheetsView';
 import { BlueprintSpecView, type BlueprintTab } from './components/BlueprintSpecView';
 import { ReadingModeToggle } from './components/ReadingModeToggle';
 import { SearchModal } from './components/SearchModal';
+import { renderInlineRichText } from './components/InlineText';
+import { CONSOLE_UI_SCREENS } from './data/consoleUiData';
 
 const STORAGE_PROGRESS_KEY = 'costorah-aineb-completed-v1';
 const STORAGE_THEME_KEY = 'costorah-aineb-theme-v1';
@@ -29,6 +32,9 @@ function parseHashRoute(): { initialMode: AppMode; slug: string; stepIndex: numb
   const raw = window.location.hash.replace(/^#\/?/, '').trim();
   if (!raw || raw === 'overview') {
     return { initialMode: 'overview', slug: ALL_LESSONS[0].slug, stepIndex: 0 };
+  }
+  if (raw === 'console-ui') {
+    return { initialMode: 'console', slug: ALL_LESSONS[0].slug, stepIndex: 0 };
   }
   const [slugPart, stepPart] = raw.split('/');
   const lesson = findLessonBySlug(slugPart);
@@ -125,6 +131,18 @@ export default function App() {
     }
   }, [readingMode]);
 
+  // Sync live hashchange navigation (deep links & browser back/forward)
+  useEffect(() => {
+    const onHashChange = () => {
+      const parsed = parseHashRoute();
+      setMode(parsed.initialMode);
+      setActiveSlug(parsed.slug);
+      setStepIndex(parsed.stepIndex);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
   // Sync hash URL for deep linking (#/overview or #/<slug>/<step>)
   useEffect(() => {
     if (mode === 'overview') {
@@ -140,6 +158,11 @@ export default function App() {
       document.title = `${activeLesson.title} · Costorah AINEB`;
     } else if (mode === 'lab') {
       document.title = 'AINEB Lab · Costorah AINEB';
+    } else if (mode === 'console') {
+      if (window.location.hash !== '#/console-ui') {
+        window.history.replaceState(null, '', '#/console-ui');
+      }
+      document.title = 'Console UI · Costorah AINEB';
     } else if (mode === 'cheatsheets') {
       document.title = 'Cheatsheets · Costorah AINEB';
     } else {
@@ -271,16 +294,32 @@ export default function App() {
       {
         id: 'lab-sim',
         type: 'spec',
-        title: 'AINEB Security Gate & Containment Simulator (Phases 7–11)',
-        subtitle: 'Interactive TLS 1.3 / mTLS, Redis 7 restart blackout, HTTP smuggling, G9 binding, RA rollback, T14/T16, taint & canary lab',
+        title: 'AINEB Security Gate & Containment Simulator (Phases 7–22)',
+        subtitle: 'Interactive OpenSSL 3.5 PQ TLS, Envoy 1.31, OPA AuthZEN, Meta Llama Prompt Guard 2, Coraza WAF, MCP rug-pull pinning, SaaS tiers, Blocks, Watch-Only, Redis 7 & canary lab',
         meta: 'AINEB Lab',
         targetMode: 'lab',
       },
       {
+        id: 'console-ui-gallery',
+        type: 'spec',
+        title: 'AINEB Agent Console UI Preview (14-Screen Console · 7 Live Captures)',
+        subtitle: 'See the actual Console screens: Overview (Light & Dark), Live Decision Feed, Agents Fleet, Hosts Confinement, Approvals Inbox, and Sign-In',
+        meta: 'Console UI',
+        targetMode: 'console',
+      },
+      ...CONSOLE_UI_SCREENS.map((screen) => ({
+        id: `console-screen-${screen.id}`,
+        type: 'spec' as const,
+        title: `Console UI — ${screen.title}`,
+        subtitle: screen.easySummary,
+        meta: `Console UI · ${screen.section}`,
+        targetMode: 'console' as const,
+      })),
+      {
         id: 'spec-evidence',
         type: 'spec',
-        title: 'Verified Evidence Matrix & IMP-01–06 Verdicts (Phases 7–11)',
-        subtitle: '101/101 E2E, 16/16 smoke, 19/19 Redis 7, 17/17 TLS 1.3, 111/112 mutation kill score, IMP-01–06 verdicts & Still Open list',
+        title: 'Verified Evidence Matrix & IMP-01–06 Verdicts (Phases 7–22)',
+        subtitle: 'Multi-zone GCP 4,315 req/s ILB, 56/56 Raft+FROST, 26/26 WAN, Kernel C6, GKE Tetragon, OpenSSL 3.5 PQ, Google+SPIRE, OPA, Envoy, Prompt Guard 2 & 380/382 mutations',
         meta: 'Evidence & Spec',
         targetMode: 'blueprint',
         specTab: 'evidence',
@@ -288,8 +327,8 @@ export default function App() {
       {
         id: 'spec-bivalve',
         type: 'spec',
-        title: 'Bivalve vs. Costorah AINEB Comparison & Sitemap',
-        subtitle: 'Probabilistic content detection vs. deterministic L7+L4 containment',
+        title: 'Bivalve vs. Costorah AINEB Comparison & Sitemap (9 Modules)',
+        subtitle: 'Probabilistic content detection vs. deterministic L7 + MCP + Kernel C6 + GKE Tetragon containment',
         meta: 'Evidence & Spec',
         targetMode: 'blueprint',
         specTab: 'mapping',
@@ -298,7 +337,7 @@ export default function App() {
         id: 'spec-roadmap',
         type: 'spec',
         title: 'Prioritized P0–P2 Roadmap & Evaluation Plan',
-        subtitle: 'Taint/IFC, Biscuit, Cedar, MCP pinning, WebAuthn, TEE, ML-DSA & AgentDojo metrics',
+        subtitle: 'Taint/IFC, Biscuit, OPA AuthZEN, MCP pinning, Signed Releases, PQ ML-KEM/ML-DSA, WebAuthn, TEE & AgentDojo',
         meta: 'Evidence & Spec',
         targetMode: 'blueprint',
         specTab: 'roadmap',
@@ -322,6 +361,7 @@ export default function App() {
     { id: 'overview', label: 'Overview', mobileLabel: 'Overview' },
     { id: 'learn', label: 'Learn', mobileLabel: 'Learn' },
     { id: 'lab', label: 'AINEB Lab', mobileLabel: 'Lab' },
+    { id: 'console', label: 'Console UI', mobileLabel: 'UI' },
     { id: 'cheatsheets', label: 'Cheatsheets', mobileLabel: 'Sheets' },
     { id: 'blueprint', label: 'Evidence & Spec', mobileLabel: 'Spec' },
   ];
@@ -509,9 +549,11 @@ export default function App() {
                   {activeLesson.title}
                 </h1>
                 <p className="text-[13.5px] text-[var(--muted)] leading-snug">
-                  {readingMode === 'easy' && EASY_LESSONS[activeLesson.slug]?.subtitle
-                    ? EASY_LESSONS[activeLesson.slug].subtitle
-                    : activeLesson.subtitle}
+                  {renderInlineRichText(
+                    readingMode === 'easy' && EASY_LESSONS[activeLesson.slug]?.subtitle
+                      ? EASY_LESSONS[activeLesson.slug].subtitle
+                      : activeLesson.subtitle
+                  )}
                 </p>
               </div>
 
@@ -560,6 +602,7 @@ export default function App() {
               onChangeReadingMode={setReadingMode}
               onStartLesson={(slug) => handleSelectLesson(slug, 0)}
               onOpenLab={() => setMode('lab')}
+              onOpenConsole={() => setMode('console')}
               onOpenEvidence={() => {
                 setBlueprintTab('evidence');
                 setMode('blueprint');
@@ -572,6 +615,15 @@ export default function App() {
               isDark={isDark}
               readingMode={readingMode}
               onChangeReadingMode={setReadingMode}
+            />
+          )}
+          {mode === 'console' && (
+            <ConsoleUiView
+              readingMode={readingMode}
+              onChangeReadingMode={setReadingMode}
+              onOpenLesson={(slug) => handleSelectLesson(slug, 0)}
+              onOpenLab={() => setMode('lab')}
+              isDark={isDark}
             />
           )}
           {mode === 'cheatsheets' && <CheatsheetsView />}

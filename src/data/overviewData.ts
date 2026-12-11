@@ -39,34 +39,34 @@ export interface OverviewCopy {
 
 export const OVERVIEW_COPY: Record<ReadingMode, OverviewCopy> = {
   easy: {
-    kicker: 'Start Here · Plain-English Introduction to Costorah AINEB',
+    kicker: 'Start Here · Plain-English Introduction to Costorah AINEB (Phases 1–22)',
     headline: 'A security checkpoint that keeps AI agents safe — even if they get tricked',
-    lead: 'Modern AI agents can read your emails, browse websites, and also send money or edit company files. If a hidden message tricks the AI, a normal filter might miss it. Costorah AINEB puts a locked hallway and a strict security guard in front of every real tool so a tricked AI simply cannot cause damage.',
+    lead: 'Modern AI agents can read your emails, browse websites, and also send money or edit company files. If a hidden message tricks the AI, a normal filter might miss it. Costorah AINEB puts a locked hallway, a strict security gate, and a 14-screen operator web console in front of every real tool — now proven across real Google Cloud multi-zone VMs, GKE Kubernetes, and live security integrations.',
     whatTitle: 'What we are building',
     whatBody:
-      'Costorah AINEB is a protective security gate that sits between an AI agent and the outside world. Every time the AI tries to read a file, call a website, or trigger an action, it must pass through this gate — and a lock in the computer’s operating system makes sure the AI cannot sneak around the gate.',
+      'Costorah AINEB is a complete protective gate and control center between AI agents and the outside world. Every tool call passes through a compiled Rust security gateway (with web firewall, MCP tool pinning, OPA policies, secret scanning, and Prompt Guard 2), a Linux kernel lock and Kubernetes Tetragon guard stop agents from sneaking around it, and a 14-screen web Console lets humans approve risky actions, inspect host scanners, roll back signed releases, or pause any agent in one click.',
     whyTitle: 'Why we are building it',
     whyBody:
-      'Most AI safety tools try to guess whether a prompt looks suspicious. Attackers constantly find new ways to fool those guessers. Instead of hoping the AI never gets tricked, Costorah AINEB controls where the AI is allowed to go, checks who authorized it, tracks whether it touched untrusted content, and stops dangerous actions automatically.',
-    analogyTitle: 'Think of it like airport security + a bank vault',
+      'Even Meta’s Llama Prompt Guard 2 (86M) — which we ran live on real gateways — catches 100% of obvious prompt overrides with 0% false alarms, yet misses 98.7% of subtle hidden instructions. Instead of hoping a detector catches every trick, Costorah AINEB controls where the AI is allowed to go, enforces kernel & Kubernetes blocks, tracks untrusted data, and holds high-risk actions for human sign-off.',
+    analogyTitle: 'Think of it like airport security + a bank vault + a control tower',
     analogyBody:
-      'Even if a traveler gets talked into carrying something risky, airport security still checks their real passport (verified identity), scans bags for marked vault bills (canaries), requires a manager’s signature for wire transfers (human step-up approval), and can cancel a boarding pass in milliseconds (instant revocation).',
+      'Even if a traveler gets talked into carrying something risky, airport security checks their real passport (Google OIDC + SPIRE identity), verifies their tools were not swapped mid-flight (MCP pinning), scans bags for marked vault bills (canaries & DLP), asks a manager to sign off in the Console (step-up approval), and can freeze or cancel a badge across cloud zones in milliseconds.',
     ctaPrimary: 'Start 01. Containment Fundamentals',
     ctaSecondary: 'Try the Live Security Simulator',
   },
   technical: {
-    kicker: 'Project Introduction · Costorah AINEB (Phases 1–11)',
-    headline: 'Deterministic L7 + Linux eBPF containment for autonomous AI agents',
-    lead: 'Probabilistic prompt classifiers ask "what is the agent reading?" and miss adaptive injections. Costorah AINEB enforces "where can the agent go and what effects can it trigger?" — combining a compiled Rust TLS 1.3 / HTTP / MCP gateway (aineb-gateway), shared Redis 7 replay protection, a durable revocation authority (aineb-ra), server-side Taint/IFC, and Linux 6.18 eBPF cgroup confinement.',
+    kicker: 'Project Introduction · Costorah AINEB (Phases 1–22 · Multi-VM Cloud & Integrations Proven)',
+    headline: 'Deterministic L7 + Linux eBPF/Tetragon containment for autonomous AI agents',
+    lead: 'Probabilistic prompt classifiers ask "what is the agent reading?" and miss subtle indirect injections (verified in Phase 22 with Meta Llama Prompt Guard 2 86M: `0%` benign FP, `100%` explicit overrides, `0.6–1.3%` subtle hidden text). Costorah AINEB enforces "where can the agent go and what effects can it trigger?" — proven across Phases 1–22 on real multi-zone GCP VMs (`4,315 req/s` behind GCP ILB, `10 ms` 3-zone Raft ack, `26/26` US↔Mumbai WAN), dual-stack Kernel `C6` + GKE Tetragon `1.8.0`, OpenSSL `3.5.10` PQ interop, live Google OIDC + SPIRE, OPA `v1.23.2` AuthZEN, Envoy `1.31.0`, signed releases, `aineb-hostd`, and the 14-screen Console.',
     whatTitle: 'What we are building',
     whatBody:
-      'A fail-closed enforcement plane shipping as three compiled Rust binaries (aineb-gateway with TLS 1.3/mTLS + Redis 7 nonce store, aineb-ra, aineb-tool) paired with a task-aware Linux 6.18 eBPF cgroup-root policy (C4). It verifies Identity-Service Ed25519 tokens and gateway-bound PoP, tracks server-side taint and risk modes, plants canary tripwires, and signs hash-chained KMS audit receipts.',
+      'A full fail-closed enforcement plane (`aineb/` Rust workspace + Go Coraza WAF + `aineb-hostd` host scanner + signed release rollback + 14-screen React Console & Grafana telemetry) paired with Linux eBPF `C5`/`C6` egress+ingress confinement and GKE Tetragon `TracingPolicy`. It verifies Google OIDC / SPIRE / Biscuit / SaaS DPoP credentials, checks cross-zone Redis 7 nonces, runs OPA AuthZEN + taint/risk/canary/MCP/DLP + Prompt Guard 2, issues Ed25519 `Txn-Token` proofs, and logs Merkle + ML-DSA-65 receipts.',
     whyTitle: 'Why we are building it',
     whyBody:
-      'Detection is probabilistic and adaptive attackers eventually bypass classifiers. Costorah AINEB makes deterministic containment the primary defense and uses detection only as a secondary signal — backed by 101/101 E2E TCP checks, 16/16 live multi-binary smoke checks, 19/19 real Redis 7 checks, 17/17 TLS 1.3 checks, 111/112 mutation testing, and an explicit list of what is still open.',
-    analogyTitle: 'Architectural guarantee: defense in depth across L4 and L7',
+      'Detection is probabilistic and adaptive attackers bypass classifiers. Costorah AINEB makes deterministic containment primary — backed by Phases 7–22 verification across separate cloud VMs (`56/56` 3-zone HA Raft/FROST, `19/19` cross-zone Redis failover, `26/26` WAN, `13/13` Kernel C6, `18/18` OpenSSL 3.5 PQ, `14/14` GKE Tetragon, `14/14` OPA, `13/13` Envoy, `9/9` Prompt Guard 2), 2.4M fuzz cases, `380 / 382` core mutations killed, and an explicit remaining open-items ledger.',
+    analogyTitle: 'Architectural guarantee: defense in depth across Kernel, GKE, L7, MCP & multi-zone HA',
     analogyBody:
-      'Linux 6.18 eBPF cgroup hooks force every agent socket (TCP, UDP, QUIC, IPv6, inherited FDs) through the gateway; aineb-gateway terminates strict TLS 1.3 / optional mTLS, checks shared Redis 7 nonces with restart blackout fencing, runs ordered fail-closed stages before any upstream call, and signs hash-chained action receipts.',
+      'Linux eBPF `C5`/`C6` (`21/21` bypasses blocked including inbound listeners), rootless `aineb-run` (`14/14`), and GKE Tetragon `1.8.0` (`SIGKILL` exit 137, zero latency overhead) force every agent call through `aineb-gateway`; OpenSSL-interoperable PQ TLS 1.3 + 3-zone Raft/FROST + cross-zone Redis 7 + Coraza WAF + OPA AuthZEN + MCP pinning + Taint/IFC enforce fail-closed containment.',
     ctaPrimary: 'Start 01. Containment Fundamentals',
     ctaSecondary: 'Open AINEB Gate Simulator',
   },
@@ -75,57 +75,57 @@ export const OVERVIEW_COPY: Record<ReadingMode, OverviewCopy> = {
 export const OVERVIEW_THREATS: OverviewThreatItem[] = [
   {
     id: 'prompt-injection-exfil',
-    title: 'Prompt Injection & Secret Theft',
+    title: 'Prompt Injection, MCP Rug Pulls & Secret Leaks',
     easySummary:
-      'A hidden instruction inside a webpage or email tricks the AI into reading private files and emailing them out.',
+      'A hidden instruction inside a webpage, email, or silently altered tool tries to trick the AI into reading private files and leaking secrets out.',
     techSummary:
-      'Breaks the CaMeL lethal trifecta (untrusted input + sensitive data + irreversible/external write) structurally via gateway-owned Taint/IFC.',
-    defense: 'Server-side Taint + Human Step-Up + Canary Honeypot',
+      'Breaks the lethal trifecta via gateway Taint/IFC, pins MCP tool manifests against rug-pulls, scans outbound bodies with DLP & canaries, and pairs with live Meta Llama Prompt Guard 2 86M (`0%` FP on 1,241 benign texts; fail-safe taint on sidecar outage).',
+    defense: 'Taint/IFC + MCP Pinning + Prompt Guard 2 + Canary',
   },
   {
     id: 'identity-forgery',
-    title: 'Fake User Identity & Privilege Escalation',
+    title: 'Fake Identity, Sub-Agent Drift & Envoy Pool Sharing',
     easySummary:
-      'A hijacked AI tries to pretend it is acting on behalf of the CEO or an admin to approve bigger actions.',
+      'A hijacked AI tries to pretend it is an admin, give a helper bot extra powers, or hitchhike on another agent’s open connection behind a proxy.',
     techSummary:
-      'Eliminates agent-held signing keys (T14); only the central Identity Service signs human/policy claims in canonical Ed25519 postcard tokens.',
-    defense: 'Identity-Service Ed25519 Tokens (24 attacks / 0 allows)',
+      'Eliminates agent-held signing keys (T14), verifies real Google OIDC + SPIRE `1.11` JWT-SVID (`8/8`), Biscuit delegation (`DG1–DG20`), SaaS DPoP tiers, and rejects shared Envoy `1.31.0` connection pools (`ConnectionIdentityMismatch`, `13/13`).',
+    defense: 'Google OIDC + SPIRE + Biscuit + G9 / Envoy Pool Isolation',
   },
   {
     id: 'replay-and-smuggling',
-    title: 'Stolen Requests, Replays & Downgrades',
+    title: 'Cross-Zone Replays, Downgrades, WAF & OPA Bypass',
     easySummary:
-      'An attacker copies a valid request to replay on another server, tries weaker encryption, or hides a sneaky request inside malformed web traffic.',
+      'An attacker replays a captured request across cloud zones, downgrades encryption, alters URLs behind a proxy, or knocks a policy engine offline.',
     techSummary:
-      'Enforces TLS 1.3 only + optional mTLS (17/17 checks), blocks cross-replica replay on real Redis 7 with 11 s restart blackouts (19/19 checks), and stops 22 HTTP smuggling/slowloris attacks.',
-    defense: 'TLS 1.3 + Shared Redis 7 + Strict HTTP Parser + G9 Bind',
+      'Enforces OpenSSL `3.5.10`-verified PQ TLS 1.3 (`X25519MLKEM768`, `18/18`), cross-zone Redis 7 nonces with `11 s` `run_id` failover blackout (`19/19`), Coraza CRS v4 WAF, Envoy `merge_slashes` `BadPop` guard, and fail-closed OPA `v1.23.2` AuthZEN (`14/14`).',
+    defense: 'PQ TLS (OpenSSL 3.5) + Cross-Zone Redis + OPA AuthZEN',
   },
   {
     id: 'network-bypass',
-    title: 'Sneaking Around the Security Gate',
+    title: 'Sneaking Around the Gate (IPv6, Inbound & Kubernetes)',
     easySummary:
-      'Instead of walking through the security checkpoint, a compromised agent tries to open a direct backdoor connection over the network.',
+      'Instead of walking through the security checkpoint, a compromised agent opens a direct IPv6/metadata socket, listens for inbound traffic, or escapes its container.',
     techSummary:
-      'Linux 6.18 task-aware cgroup-root eBPF policy (C4) closes UDP, QUIC, IPv6, raw socket, and pre-confinement inherited-FD bypasses (0 unprivileged bypasses).',
-    defense: 'Linux 6.18 eBPF C4 Cgroup Confinement',
+      'Dual-stack Linux `6.12` eBPF `C5`/`C6` blocks egress, IPv6, and pre-confinement inbound listeners (`21/21` blocked), GKE `1.36` Tetragon `1.8.0` kills unauthorized egress & K8s SA token reads (`14/14`, `SIGKILL`), and `aineb-hostd` flags unconfined host agents.',
+    defense: 'eBPF C5/C6 + GKE Tetragon 1.8 + aineb-hostd + aineb-run',
   },
   {
     id: 'slow-kill-switch',
-    title: 'Slow Revocation & Zombie Sessions',
+    title: 'Zone Outages, Cross-Region WAN & Bad Releases',
     easySummary:
-      'When an engineer spots a rogue agent and hits "Stop", stale caches or already-open connections keep running for minutes.',
+      'When a cloud machine crashes, a region loses contact, or a bad policy release rolls out, protection must stay closed and recover automatically.',
     techSummary:
-      'Signed push revocation from durable aineb-ra closes 6,000 open sockets in 5.3 ms median (loopback), with 300 ms stale fencing and 2.6 ms kernel SOCK_DESTROY.',
-    defense: '3-Axis Push Revocation + 300 ms Fail-Closed Fence',
+      '3-zone GCP Raft + FROST 2-of-3 (`56/56`, `10 ms` ack, `6.3 s` `sysrq b` crash recovery), US↔Mumbai WAN (`26/26`, `7.4 s` fence), GCP ILB failover (`0.005%` drain / `0.024%` crash), rolling `aineb-ra` upgrade (`11/11`), and Phase 20 signed releases/rollbacks (`21/21`).',
+    defense: '3-Zone Raft/FROST + WAN Fence + Signed Rollbacks',
   },
   {
     id: 'audit-tampering',
-    title: 'Hidden Actions & Altered Audit Logs',
+    title: 'Hidden Actions, Memory Exhaustion & Silent Rollout Risk',
     easySummary:
-      'After an incident, nobody can prove who asked the AI to act, what data it saw, or whether logs were edited afterward.',
+      'After an incident, teams need tamper-proof logs, live traffic graphs, synthetic attack verification, and safe Watch-Only rollout without breaking workflows.',
     techSummary:
-      'Dedicated KMS/HSM Ed25519 hash-chained action receipts with per-tenant keyed HMAC bind action, delegation, taint state, and decision.',
-    defense: 'Tamper-Evident Signed Action Receipts',
+      'Ed25519 + ML-DSA-65 Merkle receipts with bounded audit memory (`5200aca`), Prometheus + Grafana traffic telemetry (`17/17`), 27/27 `aineb-attack` regression runner (`26/26`), Watch-Only rollout, and the 14-screen Console.',
+    defense: 'Merkle + ML-DSA-65 + Grafana + 14-Screen Console',
   },
 ];
 
@@ -134,72 +134,72 @@ export const OVERVIEW_USE_CASES: OverviewUseCase[] = [
     id: 'finance-erp',
     sector: 'Finance, Billing & ERP Agents',
     easyDescription:
-      'Let AI assistants read vendor invoices and prepare drafts, while making it impossible to wire money or alter payouts without a real human signing that exact transaction.',
+      'Let AI assistants read vendor invoices and prepare drafts, while making it impossible to wire money or alter payouts without a real human approving that exact transaction in the Console.',
     techDescription:
-      'Classify /web & email reads as untrusted, /erp/ledger as sensitive + canary-seeded, and /pay as Money requiring taint-fresh human approval.',
-    exampleRule: 'Money effect -> Step-Up approval bound to exact action hash',
+      'Classify `/web` & email reads as untrusted, `/erp/ledger` as sensitive + canary-seeded, `/pay` as Money requiring Ed25519 approval in the Approvals Inbox, evaluate external OPA `v1.23.2` AuthZEN rules, and attach signed `Txn-Token` proofs upstream.',
+    exampleRule: 'Money effect -> OPA AuthZEN + Approvals Inbox + Txn-Token',
   },
   {
     id: 'support-crm',
-    sector: 'Customer Support & CRM Copilots',
+    sector: 'Customer Support, CRM & SaaS Platform Agents',
     easyDescription:
-      'Allow AI helpers to read support tickets from strangers and look up customer records without ever letting a hostile ticket trick the AI into exporting the customer database.',
+      'Connect internal copilots and cloud-hosted SaaS agents with stricter guardrails, Prompt Guard 2 scanning, and canary traps so a hostile ticket can never export customer records.',
     techDescription:
-      'Gateway marks ticket payloads untrusted_seen and CRM lookups sensitive_seen; any bulk export or canary echo diverts silently to Honeypot Sink.',
-    exampleRule: 'Canary echo in outbound payload -> Fake 200 + Quarantine',
+      'Enforce Phase 16 SaaS DPoP/Bearer CIDR tiers (tainted start + forced DLP), run Meta Llama Prompt Guard 2 (`86M`) fail-safe sidecar, pin MCP schemas against rug pulls, and divert canary echoes silently to the Honeypot Sink.',
+    exampleRule: 'SaaS + PG2 -> Tainted start + DLP + Canary Sink',
   },
   {
     id: 'devops-cloud',
-    sector: 'DevOps, CI/CD & Coding Agents',
+    sector: 'Kubernetes (GKE), DevOps & Coding Agents',
     easyDescription:
-      'Give autonomous coding agents access to build tools and documentation while locking down their Linux container so they cannot reach metadata servers or exfiltrate API keys.',
+      'Run autonomous coding agents on GKE pods or developer machines with Tetragon and Linux eBPF locks that instantly kill direct internet, cloud metadata, or secret-token grabs.',
     techDescription:
-      'Confine agent processes under eBPF C4 cgroup policy, strip upstream credentials inside aineb-gateway, and enforce per-agent rate limits (50 rps) + default-deny routes.',
-    exampleRule: 'Unknown route -> 404 · Direct egress -> eBPF EPERM',
+      'Deploy GKE Tetragon `1.8.0` `TracingPolicy` (`app=ai-agent` kills `169.254.169.254`, direct egress, and SA token reads with zero latency overhead), enforce host eBPF `C5`/`C6` + `aineb-run`, and monitor laptops continuously via `aineb-hostd`.',
+    exampleRule: 'GKE Tetragon SIGKILL (137) + eBPF C6 + aineb-hostd',
   },
   {
     id: 'healthcare-legal',
-    sector: 'Healthcare, Legal & Regulated Data',
+    sector: 'Multi-Region & Regulated Enterprises',
     easyDescription:
-      'Keep a court-ready, tamper-proof paper trail proving which employee delegated every AI action, and revoke an agent or user across every server in milliseconds.',
+      'Sign in with Google OIDC, Entra ID, or Okta, start safely in Watch-Only mode, scale across cloud zones behind a load balancer, and roll back signed policy releases in seconds.',
     techDescription:
-      'Emit dedicated-KMS Ed25519 hash-chained receipts with per-tenant HMACs and instant 3-axis revocation (credential, agent SPIFFE ID, or human delegator).',
-    exampleRule: '3-axis revoke -> 5.3 ms p50 socket drop + signed receipt',
+      'Scale behind GCP ILB (`4,315 req/s`, `0.005%` drain loss) with 3-zone Raft/FROST + cross-zone Redis 7 + US↔Mumbai WAN fencing (`--peer-rtt-ms 300`), wire Google OIDC + SPIRE `1.11`, and publish Prometheus/Grafana traffic telemetry.',
+    exampleRule: 'Multi-zone HA + Google OIDC/SPIRE + Signed Releases',
   },
 ];
 
 export const OVERVIEW_HOW_STEPS: OverviewHowStep[] = [
   {
     number: '01',
-    title: 'Confine the agent process',
+    title: 'Discover hosts, boot the stack & connect SSO',
     easyDetail:
-      'Run the AI agent inside a locked Linux room (cgroup) where the only door out leads directly to Costorah AINEB.',
+      'Run `./trial.sh up` to launch the gateway and 14-screen Console locally, sign in with Google OIDC or company SSO, and run `aineb-hostd` to spot unconfined AI agents.',
     techDetail:
-      'Attach Phase 9 task-aware eBPF C4 hooks at cgroup root (connect4/6, sendmsg4/6, sock_create) with unprivileged capabilities.',
+      'Boot the Compose/cloud stack (`aineb-gateway`, 3-node Raft/FROST `aineb-ra`, Redis 7, `aineb-idsvc`, Coraza WAF, Console BFF), bind Google OIDC + SPIRE `1.11`, and scan hosts via `aineb-hostd` + `aineb-discover`.',
   },
   {
     number: '02',
-    title: 'Issue verified short-lived badges',
+    title: 'Complete the Setup Wizard & wire OPA / Envoy / PG2',
     easyDetail:
-      'Your identity server gives the agent a tamper-proof pass saying which human delegated it and what job it is allowed to do.',
+      'Add your tools, attach optional OPA policy rules and Prompt Guard 2 scanning, pick who approves risky actions, and turn on Watch-Only mode so nothing breaks on day one.',
     techDetail:
-      'Mint short-lived (<=300 s) Ed25519 postcard tokens binding human, policy_class, net_class, and agent public key (cnf) for per-request PoP.',
+      'Apply Console Setup bundle (`POST /v1/setup/bundle`), enforce PQ TLS 1.3 (`X25519MLKEM768`), configure Envoy `1.31.0` per-downstream pooling (`merge_slashes: false`), wire OPA `v1.23.2` AuthZEN + Prompt Guard 2, and set `watch_only: true`.',
   },
   {
     number: '03',
-    title: 'Define default-deny tool routes',
+    title: 'Confine workloads (eBPF C6 / GKE Tetragon) & flip to Enforce',
     easyDetail:
-      'List the exact tools the AI may touch, label which ones hold untrusted or private data, and hide invisible tripwire strings inside private files.',
+      'Watch decisions on the Live, Traffic, and Map screens (`would_deny`/`would_hold`), lock down Linux hosts or GKE pods so agents cannot sneak around, and switch on Enforcement.',
     techDetail:
-      'Configure gateway.example.json prefixes (/web untrusted, /files sensitive + plant_canary, /ext write_reversible, /pay money); unknown prefixes return 404.',
+      'Inspect SSE Live, Traffic/Grafana, and Topology Map views; attach Linux eBPF `C5`/`C6` + `aineb-run` or GKE Tetragon `TracingPolicy`; verify `27/27` `aineb-attack` probes fail closed; then flip `watch_only` off.',
   },
   {
     number: '04',
-    title: 'Monitor receipts & revoke instantly',
+    title: 'Approve, Block, Roll Out Signed Releases & Audit',
     easyDetail:
-      'Every decision is saved in a tamper-proof log. If anything looks wrong, one command cuts the agent off everywhere in milliseconds.',
+      'Approve risky actions in the Inbox, freeze suspicious agents with reversible Blocks, ship signed policy releases with one-click rollback, and export CSV/JSON audit trails.',
     techDetail:
-      'Connect aineb-gateway to durable aineb-ra for millisecond push revocation + 300 ms stale fencing, and verify signed audit checkpoints via aineb-tool.',
+      'Operate across 3-zone GCP HA Raft/FROST + ILB failover (`--retry-connect 10`), promote/roll back Phase 20 signed releases (`21/21`), and audit Merkle + ML-DSA-65 receipts via `research/evidence/reproduce.sh`.',
   },
 ];
 
@@ -212,16 +212,16 @@ export function getOverviewStageData(readingMode: ReadingMode): {
   if (readingMode === 'easy') {
     return {
       metrics: [
-        { id: 'goal', label: 'Strategy', value: 'Lock Doors', tone: 'positive' },
-        { id: 'stop', label: 'Kill Switch', value: '5.3 ms p50', tone: 'positive' },
-        { id: 'tests', label: 'Gate Checks', value: '153 / 153', tone: 'positive' },
-        { id: 'proof', label: 'Mutations', value: '111 / 112', tone: 'positive' },
+        { id: 'goal', label: 'Phases Built', value: '1 – 22', tone: 'positive' },
+        { id: 'cloud', label: 'Cloud Proof', value: '4,315 req/s', tone: 'positive' },
+        { id: 'stop', label: '3-Zone Ack', value: '10 ms', tone: 'positive' },
+        { id: 'console', label: 'Console UI', value: '14 Screens', tone: 'positive' },
       ],
       nodes: [
         {
           id: 'agent',
           label: 'AI Agent',
-          sublabel: 'locked in hallway',
+          sublabel: 'eBPF C6 + GKE Tetragon',
           kind: 'agent',
           tone: 'sky',
           x: 118,
@@ -231,18 +231,18 @@ export function getOverviewStageData(readingMode: ReadingMode): {
         {
           id: 'gate',
           label: 'AINEB Gate',
-          sublabel: 'badge + taint + trap',
+          sublabel: 'PQ TLS · OPA · MCP · PG2',
           kind: 'gateway',
           tone: 'green',
           x: 375,
           y: 210,
-          tag: 'Checks every call',
+          tag: 'GCP ILB HA',
           highlight: true,
         },
         {
           id: 'safe',
           label: 'Allowed Tools',
-          sublabel: 'safe reads & edits',
+          sublabel: 'verified MCP + Txn-Token',
           kind: 'upstream',
           tone: 'violet',
           x: 635,
@@ -250,8 +250,8 @@ export function getOverviewStageData(readingMode: ReadingMode): {
         },
         {
           id: 'human',
-          label: 'Human Sign-Off',
-          sublabel: 'money / risky writes',
+          label: '14-Screen Console',
+          sublabel: 'approvals · hosts · releases',
           kind: 'identity',
           tone: 'amber',
           x: 635,
@@ -259,8 +259,8 @@ export function getOverviewStageData(readingMode: ReadingMode): {
         },
         {
           id: 'trap',
-          label: 'Fake Room + Log',
-          sublabel: 'catches data theft',
+          label: 'Trap + Audit',
+          sublabel: 'canary sink + Grafana',
           kind: 'honeypot',
           tone: 'rose',
           x: 635,
@@ -270,50 +270,50 @@ export function getOverviewStageData(readingMode: ReadingMode): {
       edges: [
         { id: 'ov-1', from: 'agent', to: 'gate', label: 'every action', packet: 'request' },
         { id: 'ov-2', from: 'gate', to: 'safe', label: 'safe -> allow', packet: 'control' },
-        { id: 'ov-3', from: 'gate', to: 'human', label: 'risky -> ask human', dashed: true, packet: 'control' },
+        { id: 'ov-3', from: 'gate', to: 'human', label: 'risky -> Console', dashed: true, packet: 'control' },
         { id: 'ov-4', from: 'gate', to: 'trap', label: 'leak -> trap + log', dashed: true, packet: 'alert' },
       ],
       legend: [
-        { kind: 'request', label: 'AI agent request (forced through gate)' },
-        { kind: 'control', label: 'Safe execution or human approval' },
-        { kind: 'alert', label: 'Blocked or trapped in honeypot' },
+        { kind: 'request', label: 'AI agent request (locked by eBPF C6 & GKE Tetragon)' },
+        { kind: 'control', label: 'Verified allow or Console approval across 3 cloud zones' },
+        { kind: 'alert', label: 'Blocked, trapped in honeypot, or logged & graphed' },
       ],
     };
   }
 
   return {
     metrics: [
-      { id: 'gw', label: 'Ph10+11 Suite', value: '153 / 153', tone: 'positive' },
-      { id: 'rev', label: 'Revoke p50', value: '5.3 ms', tone: 'positive' },
-      { id: 'tls', label: 'TLS + Redis', value: '17 + 19 OK', tone: 'positive' },
-      { id: 'mut', label: 'Mutations', value: '111 / 112', tone: 'positive' },
+      { id: 'ph', label: 'Phases Built', value: 'Phases 1–22', tone: 'positive' },
+      { id: 'ilb', label: '2-GW GCP ILB', value: '4,315 req/s', tone: 'positive' },
+      { id: 'wan', label: 'Multi-VM / WAN', value: '56/56 · 26/26', tone: 'positive' },
+      { id: 'int', label: 'GKE · PQ · OPA', value: '14 · 18 · 14', tone: 'positive' },
     ],
     nodes: [
       {
         id: 'agent',
         label: 'Confined Agent',
-        sublabel: 'eBPF C4 cgroup',
+        sublabel: 'eBPF C6 · GKE Tetragon',
         kind: 'agent',
         tone: 'sky',
         x: 118,
         y: 210,
-        tag: 'TLS 1.3 + PoP',
+        tag: 'OpenSSL 3.5 PQ',
       },
       {
         id: 'gate',
         label: 'aineb-gateway',
-        sublabel: 'TLS 1.3 · Redis 7 · G9',
+        sublabel: 'Envoy · OPA · PG2 · Taint',
         kind: 'gateway',
         tone: 'green',
         x: 375,
         y: 210,
-        tag: '10 Fail-Closed Stages',
+        tag: '4,315 req/s ILB',
         highlight: true,
       },
       {
         id: 'safe',
         label: 'Upstream / MCP',
-        sublabel: 'X-Aineb-* · no creds',
+        sublabel: 'Pinned · Txn-Token JWS',
         kind: 'upstream',
         tone: 'violet',
         x: 635,
@@ -321,8 +321,8 @@ export function getOverviewStageData(readingMode: ReadingMode): {
       },
       {
         id: 'human',
-        label: 'Step-Up / RA',
-        sublabel: 'durable epoch push',
+        label: '3-Zone Raft / Console',
+        sublabel: '10 ms ack · 14 Screens',
         kind: 'identity',
         tone: 'amber',
         x: 635,
@@ -330,8 +330,8 @@ export function getOverviewStageData(readingMode: ReadingMode): {
       },
       {
         id: 'trap',
-        label: 'Honeypot + KMS',
-        sublabel: 'signed hash chain',
+        label: 'Sink + Merkle + Metrics',
+        sublabel: 'ML-DSA-65 · Grafana',
         kind: 'honeypot',
         tone: 'rose',
         x: 635,
@@ -339,15 +339,15 @@ export function getOverviewStageData(readingMode: ReadingMode): {
       },
     ],
     edges: [
-      { id: 'ov-1', from: 'agent', to: 'gate', label: 'HTTP/MCP + PoP', packet: 'request' },
-      { id: 'ov-2', from: 'gate', to: 'safe', label: 'fresh conn (200)', packet: 'control' },
-      { id: 'ov-3', from: 'gate', to: 'human', label: 'step-up / revoke', dashed: true, packet: 'control' },
-      { id: 'ov-4', from: 'gate', to: 'trap', label: 'sink / KMS receipt', dashed: true, packet: 'alert' },
+      { id: 'ov-1', from: 'agent', to: 'gate', label: 'X25519MLKEM768 + SPIRE', packet: 'request' },
+      { id: 'ov-2', from: 'gate', to: 'safe', label: 'ALLOW + Txn-Token', packet: 'control' },
+      { id: 'ov-3', from: 'gate', to: 'human', label: 'step-up / 3-zone Raft / SSO', dashed: true, packet: 'control' },
+      { id: 'ov-4', from: 'gate', to: 'trap', label: 'sink / Merkle / Prometheus', dashed: true, packet: 'alert' },
     ],
     legend: [
-      { kind: 'request', label: 'Agent HTTP/MCP call confined by eBPF C4' },
-      { kind: 'control', label: 'Verified allow, step-up, or RA sync' },
-      { kind: 'alert', label: 'Canary honeypot sink & KMS receipt' },
+      { kind: 'request', label: 'Agent HTTP/MCP call confined by eBPF C5/C6, aineb-run & GKE Tetragon' },
+      { kind: 'control', label: 'Verified allow + Txn-Token, OPA AuthZEN, 3-zone Raft & 14-screen Console' },
+      { kind: 'alert', label: 'Canary honeypot sink, dual-signed Merkle receipt & Grafana telemetry' },
     ],
   };
 }

@@ -50,7 +50,7 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
   };
 
   const tabs: Array<{ id: BlueprintTab; label: string }> = [
-    { id: 'evidence', label: '01. Verified Evidence (Phases 7–11)' },
+    { id: 'evidence', label: '01. Verified Evidence (Phases 7–22)' },
     { id: 'mapping', label: '02. Bivalve vs. AINEB & Sitemap' },
     { id: 'roadmap', label: '03. P0–P2 Roadmap & Spec' },
     { id: 'visual', label: '04. Drafting-Paper System' },
@@ -63,13 +63,13 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
           <div>
             <div className="font-mono-tech text-xs text-[var(--muted)]">
-              Engineering Audit · Repo: muhammedimrans/Costorah_AINEB (Phases 1–11)
+              Engineering Audit · Repo: muhammedimrans/Costorah_AINEB (Phases 1–22 · Commit 6baff98)
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ink)] mt-1 text-balance">
               Costorah AINEB Evidence Matrix &amp; Architecture Spec
             </h1>
             <p className="text-sm text-[var(--muted)] mt-1 max-w-3xl">
-              Every verified Rust &amp; Linux 6.18 measurement: Phase 10 gateway (101/101 E2E, 16/16 smoke), Phase 11 shared Redis 7 (19/19) &amp; TLS 1.3/mTLS (17/17), the 111/112 mutation kill score, IMP-01–06 verdicts, and what is still open.
+              Every verified Phases 7–22 measurement — now including real multi-zone GCP VMs (4,315 req/s ILB, 56/56 Raft+FROST, 26/26 WAN), dual-stack Kernel C6, GKE Tetragon 1.8.0, OpenSSL 3.5.10 PQ interop, Google OIDC + SPIRE, OPA AuthZEN, Envoy 1.31.0, Meta Llama Prompt Guard 2, 14-screen Console, and remaining open items.
             </p>
           </div>
 
@@ -129,53 +129,53 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
           })}
         </div>
 
-        {/* TAB 1: Verified Evidence (Phases 7-9) + Not Proven */}
+        {/* TAB 1: Verified Evidence (Phases 7-19) + Not Proven */}
         {activeTab === 'evidence' && (
           <div className="mt-6 space-y-6 animate-value-in">
             {/* Headline KPI Strip */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
               <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
                 <div className="font-mono-tech text-[11px] text-[var(--muted)]">
-                  Phase 10–11 Rust Gateway
+                  Phase 22 Multi-Zone GCP HA
                 </div>
                 <div className="font-mono-tech text-xl font-bold text-[var(--ink)] mt-1">
-                  153 / 153 Pass
+                  4,315 req/s · 10 ms
                 </div>
                 <p className="text-xs text-[var(--ink-2)] mt-1">
-                  101 E2E TCP, 16 live-binary smoke, 19 real Redis 7 replay, and 17 TLS 1.3 / mTLS checks.
+                  2-GW GCP ILB (0.005% drain), 3-zone Raft+FROST 56/56 (6.3 s sysrq crash), US↔Mumbai WAN 26/26.
                 </p>
               </div>
               <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
                 <div className="font-mono-tech text-[11px] text-[var(--muted)]">
-                  Revocation &amp; eBPF Cut-Off
+                  Kernel C6, GKE &amp; OpenSSL PQ
                 </div>
                 <div className="font-mono-tech text-xl font-bold text-[var(--ink)] mt-1">
-                  5.3 ms · 2.6 ms p50
+                  21/21 · 14/14 · 18/18
                 </div>
                 <p className="text-xs text-[var(--ink-2)] mt-1">
-                  6,000 TCP sockets (12.9 ms max, live TLS cut @ 172 µs) &amp; 30 kernel sockets (0.17 ms freeze).
+                  Dual-stack eBPF C5/C6 bypasses blocked, GKE 1.36 Tetragon SIGKILL (0 overhead), OpenSSL 3.5.10 PQ TLS.
                 </p>
               </div>
               <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
                 <div className="font-mono-tech text-[11px] text-[var(--muted)]">
-                  Phase 11 Redis 7 &amp; TLS 1.3
+                  Live Integrations &amp; Console
                 </div>
                 <div className="font-mono-tech text-xl font-bold text-[var(--ink)] mt-1">
-                  2.12 ms · 2.40 ms
+                  14 · 13 · 9 · 8
                 </div>
                 <p className="text-xs text-[var(--ink-2)] mt-1">
-                  Redis p50 (~0 overhead vs memory, 11 s restart blackout) &amp; TLS 1.3 conn p50 (1.41 s slow-cut).
+                  OPA v1.23.2 (14), Envoy 1.31 (13), Llama PG2 (9, 0% FP), Google+SPIRE (8) &amp; 14-screen Console.
                 </p>
               </div>
               <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4">
                 <div className="font-mono-tech text-[11px] text-[var(--muted)]">
-                  Mutation Testing Proof
+                  Core Mutations &amp; Fuzz Proof
                 </div>
                 <div className="font-mono-tech text-xl font-bold text-[var(--green-3)] mt-1">
-                  111 / 112 Killed
+                  380 / 382 · 2.4M
                 </div>
                 <p className="text-xs text-[var(--ink-2)] mt-1">
-                  35/35 srv, 7/7 Redis, 6/6 TLS, 6/6 RA (Q6), 4/4 v6, 23/23 Ph8, 12/12 rev, 18/19 tok.
+                  376/378 reproduce.sh + 4/4 kernel mutants killed, 12×200k fuzz (0 panics), 21/21 signed releases.
                 </p>
               </div>
             </div>
@@ -192,7 +192,7 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
                   </p>
                 </div>
                 <span className="font-mono-tech text-[11px] text-[var(--muted)] shrink-0">
-                  1-vCPU VM · Linux 6.18 · loopback
+                  Linux 6.12/6.18 · Multi-Zone GCP &amp; GKE
                 </span>
               </div>
               <table className="w-full text-left border-collapse text-xs">
@@ -310,11 +310,11 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
                 <AlertTriangle className="h-5 w-5 text-[var(--rust)] shrink-0 mt-0.5" />
                 <div>
                   <h2 className="font-display text-lg font-bold text-[var(--ink)]">
-                    What Is Still Open / NOT Proven (Read Before Trusting Any Number)
+                    Remaining Open Items (After Phase 22 Closed Multi-VM, GKE &amp; Live Integrations)
                   </h2>
                   <p className="text-xs text-[var(--ink-2)] mt-1">
                     {renderInlineRichText(
-                      'Taken directly from `phase11/README.md` and `phase11/UPDATE_tls_and_shared_nonce_store.md`. Costorah AINEB refuses to disguise single-VM loopback tests as production guarantees.'
+                      'Phase 22 verified multi-zone GCP, US↔Mumbai WAN, Redis failover, GCP ILB, dual-stack C6, OpenSSL 3.5 PQ, GKE Tetragon, Google OIDC + SPIRE, OPA AuthZEN, Envoy 1.31, and Prompt Guard 2. Only the genuinely open items below remain.'
                     )}
                   </p>
                 </div>

@@ -1,6 +1,13 @@
 export interface CheatsheetCard {
   id: string;
-  category: 'Phase 10–11 Gateway' | 'Token & PoP' | 'eBPF Kernel' | 'Taint & Risk' | 'Receipts & Envoy';
+  category:
+    | 'Phase 20–22 Cloud & Integrations'
+    | 'Phase 12–19 Platform'
+    | 'Phase 10–11 Gateway'
+    | 'Token & PoP'
+    | 'eBPF Kernel'
+    | 'Taint & Risk'
+    | 'Receipts & Envoy';
   title: string;
   summary: string;
   code?: string;
@@ -9,6 +16,216 @@ export interface CheatsheetCard {
 }
 
 export const CHEATSHEET_CARDS: CheatsheetCard[] = [
+  {
+    id: 'phase22-gcp-ha-wan-ilb',
+    category: 'Phase 20–22 Cloud & Integrations',
+    title: 'Phase 22 Multi-Zone GCP HA, Cross-Region WAN & ILB Failover',
+    summary:
+      'Real multi-VM Google Cloud settings that deliver `10 ms` 3-zone Raft acks (`56/56`), `26/26` US↔Mumbai WAN resilience, and `4,315 req/s` behind GCP ILB with `0.005%` drain loss.',
+    code: `# Cross-region WAN tuning (us-central1 <-> asia-south1, ~270 ms RTT):
+aineb-ra --peer-rtt-ms 300 --node-id ra-3 --cluster-peers ...
+# Gateway auto-scales stale fence to 6100 ms; US majority acks in 13 ms p50
+
+# GCP ILB health check (1 s interval, 1-fail unhealthy threshold):
+# Cuts LB failover window from ~18 s to 1.1–1.4 s.
+# Agent client retry on connect/early-reset (safe with idempotent PoP):
+aineb-tool load --target https://ilb.internal:8443 --retry-connect 10`,
+    bullets: [
+      {
+        label: '3-Zone Raft/FROST + Rolling Upgrade (`56/56` + `11/11` PASS)',
+        detail: 'Immediate replication on `propose` dropped 3-zone ack from `140 ms` → `10 ms`; `sysrq b` kernel crash recovered in `6.3 s` with `0` lost revocations; cross-zone FROST p50 `3.6 ms`.',
+      },
+      {
+        label: 'Cross-Zone Redis 7 (`19/19`) & GCP ILB (`4,315 req/s`)',
+        detail: 'Redis failover flips `run_id` and triggers an `11 s` blackout stopping pre-failover replays; 2 release `e2-standard-2` gateways serve `4,315 req/s` (`0.024–0.027%` crash loss, `0.005%` planned drain).',
+      },
+    ],
+  },
+  {
+    id: 'phase22-kernel-c6-tetragon-pq',
+    category: 'Phase 20–22 Cloud & Integrations',
+    title: 'Phase 22 Kernel `C6`, GKE Tetragon `1.8.0` & OpenSSL `3.5.10` PQ',
+    summary:
+      'Dual-stack IPv6 + inbound listener confinement (`C5`/`C6`, `21/21` blocked), Kubernetes `SIGKILL` enforcement on GKE `1.36` (`14/14`), and cross-vendor PQ TLS interop (`18/18`).',
+    code: `# Kernel C5 + C6 (dual-stack Linux 6.12, blocks pre-confinement listeners too):
+SEC("cgroup_skb/ingress")  // C5: drops inbound packets to confined cgroup
+SEC("lsm/socket_listen")   // C6: blocks listen() inside confined cgroup
+SEC("lsm/socket_accept")   // C6: blocks accept() on pre-confinement sockets
+
+# GKE 1.36 Tetragon 1.8.0 TracingPolicy (matches app=ai-agent pods):
+# - Kills direct tcp_connect to 1.1.1.1:443, direct nginx, 169.254.169.254 (SIGKILL 137)
+# - Kills reads of /var/run/secrets/kubernetes.io/serviceaccount/token (exit 137)
+
+# Independent PQ TLS interop (Debian 13 OpenSSL 3.5.10 <-> Rust aws-lc-rs):
+openssl s_client -connect gw:8443 -groups X25519MLKEM768 -tls1_3 -cert agent.crt -key agent.key`,
+    bullets: [
+      {
+        label: 'Live IPv6 + C5/C6 (`12/12` + `13/13` PASS · `21/21` bypasses blocked)',
+        detail: 'Closes the Test 5 inbound-listener gap on live dual-stack `fd20:11c:daca::/64`; `aineb-hostd` also catches unconfined `claude` bypassing to `api.anthropic.com`.',
+      },
+      {
+        label: 'GKE Tetragon (`14/14`, `0` overhead) & OpenSSL `3.5.10` PQ (`18/18`)',
+        detail: 'Tetragon logs 21 attributed kills (`5.33 ms` vs `5.35 ms` unlabelled pod); OpenSSL `3.5.10` hybrid `X25519MLKEM768` p50 `18 ms` vs `19 ms` classical.',
+      },
+    ],
+  },
+  {
+    id: 'phase22-envoy-opa-google-pg2',
+    category: 'Phase 20–22 Cloud & Integrations',
+    title: 'Phase 22 Envoy `1.31.0`, OPA `v1.23.2` AuthZEN & Prompt Guard 2',
+    summary:
+      'Verified production wiring for Envoy front proxies (`13/13`), live OPA AuthZEN (`14/14`), Google OIDC + SPIRE `1.11` (`8/8`), and Meta Llama Prompt Guard 2 (`9/9`).',
+    code: `# 1) Envoy 1.31.0 required rules (prevent G9 pool mismatch & BadPop):
+typed_extension_protocol_options:
+  envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+    upstream_http_protocol_options: {}
+    common_http_protocol_options:
+      idle_timeout: 1s                      # or max_requests_per_connection: 1
+# On HCM: merge_slashes: false, path_with_escaped_slashes_action: KEEP_UNCHANGED
+
+# 2) OPA v1.23.2 AuthZEN live policy reload (~3.5 ms round trip, 0.02 s reload):
+opa run --server --watch ./policy.rego      # must return strict boolean decision
+
+# 3) Meta Llama Prompt Guard 2 (86M) sidecar (fail-safe taint on timeout > 1.5 s):
+# Benign FP: 0 / 1,241 (0%). Explicit overrides: 100%. Subtle indirect: 0.6–1.3%.`,
+    bullets: [
+      {
+        label: 'Envoy `1.31.0` (`13/13`) & OPA `v1.23.2` (`14/14`)',
+        detail: 'Envoy shared pooling trips `ConnectionIdentityMismatch`; `merge_slashes` fails closed as `BadPop`; 5xx retries are blocked as replays. OPA evaluates taint/delegation context and fails closed (`403 pdp_unavailable`) when killed.',
+      },
+      {
+        label: 'Google OIDC + SPIRE (`8/8`) & Prompt Guard 2 (`9/9`)',
+        detail: 'Console SSO (`CONSOLE_OIDC`, `CONSOLE_TRUSTED_ORIGINS`) works live with Google + SPIRE `1.11` JWT-SVID; PG2 outage marks `unchecked` and fails safe to taint (`403 approval_required`).',
+      },
+    ],
+  },
+  {
+    id: 'phase20-21-releases-hostd-console',
+    category: 'Phase 20–22 Cloud & Integrations',
+    title: 'Phase 20–21 Signed Releases, `aineb-hostd`, Grafana & 14-Screen Console',
+    summary:
+      'Signed policy releases with instant rollback (`21/21`), continuous host scanning & 27-attack verification (`26/26`), Prometheus/Grafana telemetry (`17/17`), and the 14-screen Console.',
+    code: `# Phase 20 signed releases & host/attack verification:
+GET  /v1/releases                  # list signed policy bundles + active version
+POST /v1/releases/:id/rollback     # instant signed rollback to prior verified bundle
+aineb-hostd --interval 5s          # flags unconfined agents & direct model API bypasses
+aineb-attack --target https://gw:8443   # verifies all 27 synthetic attacks refused
+
+# Phase 21 telemetry & bounded audit memory (commit 5200aca):
+GET  /metrics                      # Prometheus scrape -> Grafana traffic & latency boards`,
+    bullets: [
+      {
+        label: '14-Screen Redesigned Console (Light & Dark + CSV/JSON Exports)',
+        detail: '`Overview`, `Traffic`, `Map`, `Audit log`, `Live`, `Agents`, `People`, `Approvals`, `Grants`, `Hosts`, `Attacks`, `Releases`, `Health`, `Setup` — plus Recommendations, Bell notifications, and `e2e/audit.cjs` browser checks.',
+      },
+      {
+        label: 'Bounded Gateway Audit Retention (`5200aca`)',
+        detail: 'Fixes ~240 B/req soak memory growth so long-running gateways stay flat while streaming telemetry to Prometheus/Grafana and the Console.',
+      },
+    ],
+  },
+  {
+    id: 'phase12-13-pq-raft-waf-scan',
+    category: 'Phase 12–19 Platform',
+    title: 'Phase 12–13 PQ TLS (`X25519MLKEM768`), HA Raft, `aineb-idsvc` & Coraza WAF',
+    summary:
+      'Post-quantum hybrid TLS 1.3 via `aws-lc-rs`, 3/5-node Raft `aineb-ra`, RFC 8693 / SPIRE token exchange, Go Coraza CRS v4 WAF, and Envoy fleet auditing (`aineb-scan` / `deploy` / `attack`).',
+    code: `{
+  "tls": { "kx": "hybrid_required", "cert_file": "/etc/aineb/gw.crt", "key_file": "/etc/aineb/gw.key" },
+  "ra_addrs": ["10.0.1.11:9090", "10.0.1.12:9090", "10.0.1.13:9090"],  // 3-node Raft HA
+  "waf": { "url": "http://127.0.0.1:9085", "mode": "enforce", "timeout_ms": 500 },
+  "idsvc": { "exchange": "rfc8693", "spire_socket": "/run/spire/sockets/agent.sock" }
+}
+# Envoy audit & attack probe:
+aineb-scan --dir ./envoy-configs --live http://127.0.0.1:9901/config_dump
+aineb-deploy --config gateway.json --out ./deploy-bundle
+aineb-attack --target https://127.0.0.1:8443`,
+    bullets: [
+      {
+        label: 'Phase 12 PQ TLS & Raft HA (`27/27` + `39/39` + `13/13` smoke)',
+        detail: '`X25519MLKEM768` handshake `2.18 ms p50` (classical rejected under `hybrid_required`); 3-node Raft leader SIGKILL fails over in `~1.0–1.3 s` with monotonic term+index fencing.',
+      },
+      {
+        label: 'Phase 13 Enterprise Tools (`103` idsvc · `30` WAF · `31` scan · `23` deploy · `10` attack)',
+        detail: 'Live SPIRE 1.11.0 + Coraza v3.3.3 CRS v4 + Envoy 1.31.0 verified; `aineb-scan` checks `10,001` files in `0.07–0.17 s` for `FO-01..06`; `222/223` Ph7–13 mutants killed.',
+      },
+    ],
+  },
+  {
+    id: 'phase14-mcp-frost-biscuit-run',
+    category: 'Phase 12–19 Platform',
+    title: 'Phase 14 MCP Pinning, `Txn-Token`, FROST 2-of-3, Biscuit & Rootless `aineb-run`',
+    summary:
+      'Turns the gateway into an MCP-aware policy & isolation plane (`111` component + `54` gateway + `20` FROST + `12` `aineb-run` + `102/102` mutants killed).',
+    code: `# MCP pinning + DLP + Cedar/AuthZEN + Txn-Token + Dual-Signed Merkle Log:
+{
+  "mcp": { "pin_manifest": true, "rug_pull_action": "deny", "dlp_mode": "enforce" },
+  "txn_token": { "header": "Txn-Token", "alg": "Ed25519", "ttl_secs": 30 },
+  "ra_signing": { "mode": "frost", "threshold": 2, "signers": 3 },
+  "audit": { "merkle_witnesses": "2-of-3", "pq_sig": "ML-DSA-65" }
+}
+# Rootless sandbox (user/net/pid/mnt/ipc/uts namespaces + seccomp):
+aineb-run --gateway-uds /run/aineb/gw.sock -- ./agent-binary`,
+    bullets: [
+      {
+        label: 'MCP Defense & AgentDojo (`48 / 60` stopped · `0 / 127` benign FP)',
+        detail: 'Pins tool schemas/descriptions against rug pulls, scans outbound bodies with DLP, evaluates Cedar/AuthZEN rules, and mints Ed25519 `Txn-Token` upstream proofs.',
+      },
+      {
+        label: 'FROST 2-of-3, Biscuit (`DG1–DG20`) & Rootless `aineb-run` (`14/14` blocked)',
+        detail: 'Threshold revocation signs in `2.6–3.2 ms p50`; Biscuit offline attenuation constrains sub-agents; `aineb-run` blocks all 14 escape vectors as unprivileged `nobody`.',
+      },
+    ],
+  },
+  {
+    id: 'phase15-17-ssf-saas-multihost-repro',
+    category: 'Phase 12–19 Platform',
+    title: 'Phase 15–17 SSF Lifecycle, SaaS Tiers, 7-Host Netns Lab & `reproduce.sh`',
+    summary:
+      'Automated HR/IdP offboarding (OpenID SSF), shadow-agent discovery, held-out classifier + SaaS DPoP/Bearer tiers, 7-host routed lab, and 12-target fuzzing.',
+    code: `# Discover shadow MCP agents (10 clients + /proc + Zeek/VPC logs):
+aineb-discover --mcp-clients --proc --vpc-log ./flows.json
+
+# Reproduce every Phase 7–17 claim + 376/378 mutation suite:
+bash research/evidence/reproduce.sh               # core suites + SHA256SUMS
+bash research/evidence/reproduce.sh --multihost   # 7-host br0 netns lab (root)
+bash research/evidence/reproduce.sh --mutants     # 376/378 mutants (~10 min)`,
+    bullets: [
+      {
+        label: 'Phase 15–16 Lifecycle, Classifier & SaaS (`26` SSF · `23` discover · `13` clf · `19` SaaS)',
+        detail: 'SSF offboarding leaves `0` live tokens across a 233-exchange race; held-out InjecAgent/BIPIA classifier holds `0.08%` benign FP (`1/1,241`); SaaS agents start tainted with forced DLP.',
+      },
+      {
+        label: 'Phase 17 7-Host Lab & 2.4M Fuzz Run (`14/14` lab · `12/12` fuzz · `56/57` mutants)',
+        detail: '10/50 ms revoke `103/399 ms p50`, Ph14→17 upgrade `337` ok/`0` fail, 300 s soak `25,182` ok/`0` fail, 12 × 200k fuzz `0` panics (`8.9 ms` max), audit restart `AR1–AR4` fixed.',
+      },
+    ],
+  },
+  {
+    id: 'phase18-19-console-wizard-trial',
+    category: 'Phase 12–19 Platform',
+    title: 'Phase 18–19 `/v1/` Management API, Console v1, Setup Wizard & `./trial.sh`',
+    summary:
+      'Local Docker Compose trial stack + 7-screen React Console v1 (`Live`, `Agents`, `People`, `Approvals`, `Grants`, `Health`, `Setup`) with token-holding BFF and Watch-Only rollout.',
+    code: `# Boot full trial stack (gateway + RA + idsvc + Coraza WAF + Console v1):
+cd aineb/deploy/compose && ./trial.sh up
+
+# Phase 18–19 Management API (called by Console BFF; browser never holds service tokens):
+GET  /v1/events/stream         # Live SSE event stream
+POST /v1/blocks                # Reversible agent/user freeze (separate from permanent Revoke)
+POST /v1/approvals/:id/decide  # Ed25519-signed step-up decision
+POST /v1/setup/bundle          # 7-step Wizard bundle + Watch-Only (would_deny / would_hold)`,
+    bullets: [
+      {
+        label: 'Console v1 Auth & Token Hygiene (`console/README.md`)',
+        detail: 'OIDC PKCE S256 (Entra ID / Okta) with `AINEB.Admin` & `AINEB.Viewer` app roles (plus emergency password mode); BFF holds service tokens in memory, browser gets `HttpOnly`/`SameSite=Strict` cookies.',
+      },
+      {
+        label: 'Phase 19 Watch-Only Safety (`13/13` checks)',
+        detail: 'Watch-Only logs `would_deny`/`would_hold` for taint, DLP, WAF, and step-up rules while ALWAYS enforcing invalid identity, permanent revocations, and reversible Blocks.',
+      },
+    ],
+  },
   {
     id: 'phase11-redis-tls-config',
     category: 'Phase 10–11 Gateway',

@@ -59,108 +59,148 @@ export interface RoadmapFeatureRow {
 
 export const VERIFIED_EVIDENCE_SUITES: EvidenceSuiteRow[] = [
   {
-    phase: 'Phase 11',
-    artifact: 'phase11_redis_results.json',
+    phase: 'Phase 22 (GCP)',
+    artifact: '3-Zone HA + Redis + WAN + GCP ILB + Rolling Upgrade',
     evidenceClass: 'DEMONSTRATED',
-    scope: 'Cross-replica replay protection on real Redis 7 (`phase11/nonce_redis.rs`) with `run_id` restart blackout',
-    verifiedNumbers: '19 / 19 checks pass (`R1`–`R10`): cross-replica replay blocked (`401`), 16-thr × 2-rep = 1 served, down/READONLY (`R10`/`N1`) -> `503`, restart `run_id` triggers `11 s` blackout, loopback `p50 2.12 ms` vs `2.15 ms` memory; 7/7 mutants killed',
-    caveat: 'Single Redis 7 loopback instance (password only, no TLS to Redis, cluster failover untested); replicas ran in one process on 1-vCPU VM.',
+    scope: 'Separate Google Cloud VMs across 3 zones (`us-central1`), US↔Mumbai WAN (`264–279 ms` RTT), cross-zone Redis 7 failover, GCP ILB load + failover, and live `aineb-ra` upgrade',
+    verifiedNumbers: '3-Zone Raft+FROST `56/56` (ack `10 ms` p50, `sysrq b` crash `6.3 s` / `0` lost, FROST `3.6 ms` p50); Rolling upgrade `11/11` (`0` refused); Cross-zone Redis `19/19` (`11 s` `run_id` blackout); US↔Mumbai WAN `26/26` (US majority `13 ms`, Mumbai fence `7.4 s`); GCP ILB `4,315 req/s` (2 GWs, `12.7 ms` p50, `0` err; `0.024–0.027%` crash / `0.005%` planned drain)',
+    caveat: 'Single-hour cloud load & failover runs (not multi-day continuous soak); Raft node-to-node links are HMAC-authenticated rather than mTLS.',
+  },
+  {
+    phase: 'Phase 22 (Kernel/PQ)',
+    artifact: 'Live Dual-Stack C5/C6 + GKE Tetragon 1.8.0 + OpenSSL 3.5.10 PQ',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Live IPv6 (`fd20:11c:daca::/64`) + Kernel `C5` (`cgroup_skb/ingress`) & `C6` (`lsm/socket_listen` + `socket_accept`), GKE `1.36` Tetragon `1.8.0` `TracingPolicy`, and cross-host OpenSSL `3.5.10` PQ interop',
+    verifiedNumbers: 'Endpoint Test 5 `12/12` + Kernel `C5`/`C6` `13/13` (`21/21` bypasses blocked including pre-confinement inbound listeners; `aineb-hostd` caught unconfined `claude`); GKE Tetragon `14/14` (`21` attributed `SIGKILL` exit 137 kills incl. `169.254.169.254` & SA token reads, `5.33 ms` vs `5.35 ms` = `0` overhead); OpenSSL `3.5.10` ↔ Rust `aws-lc-rs` `18/18` (`X25519MLKEM768` p50 `18 ms` vs `19 ms` classical)',
+    caveat: 'Closes previously pending live IPv6, Tetragon runtime, and independent PQ TLS interop gaps; hardware TPM/TEE workload attestation remains open.',
+  },
+  {
+    phase: 'Phase 22 (Integrations)',
+    artifact: 'Google OIDC + SPIRE 1.11 · OPA v1.23.2 · Envoy 1.31.0 · Llama PG2',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Real Google OIDC SSO + SPIRE `1.11` JWT-SVID, live OPA `v1.23.2` AuthZEN PDP, real Envoy `1.31.0` front proxy, and Meta Llama Prompt Guard 2 (`86M` & `22M`) on held-out InjecAgent/BIPIA & live gateway',
+    verifiedNumbers: 'Google OIDC + SPIRE `8/8` + live Console SSO; OPA AuthZEN `14/14` (`~3.5 ms` RT, `0.02 s` `--watch` reload, `403 pdp_unavailable` fail-closed); Envoy `1.31.0` `13/13` (`ConnectionIdentityMismatch`, `merge_slashes` `BadPop`, replay-safe 5xx retries); Prompt Guard 2 `9/9` (`0%` FP on `1,241` benign texts; `86M` `100%` explicit overrides, `0.6–1.3%` subtle hidden text; sidecar timeout `>1.5 s` fails safe to taint)',
+    caveat: 'Proves empirically that even Llama Prompt Guard 2 86M cannot replace deterministic taint+approval; live Entra ID / Okta enterprise tenants still open.',
+  },
+  {
+    phase: 'Phase 21',
+    artifact: 'phase21_traffic_results.json + 14-Screen Console + 5200aca',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Prometheus/Grafana traffic telemetry, bounded gateway audit memory (`5200aca`), and redesigned 14-screen Console (Light/Dark, CSV/JSON exports, Recommendations, Bell alerts, `e2e/audit.cjs`)',
+    verifiedNumbers: '17 / 17 traffic & Grafana telemetry checks pass; `5200aca` eliminates ~240 B/req audit memory growth; 14-screen Console audited end-to-end in Light & Dark modes',
+    caveat: 'Browser WebAuthn hardware phone approvals remain a next-step UX enhancement on top of Ed25519 key signing.',
+  },
+  {
+    phase: 'Phase 20',
+    artifact: 'phase20_releases_results.json + phase20_services_results.json',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Signed policy releases & instant rollbacks, `aineb-hostd` continuous host confinement daemon, and 27-attack synthetic regression runner (`aineb-attack`)',
+    verifiedNumbers: '21 / 21 signed release & rollback checks pass; 26 / 26 host scanner & service checks pass (`27/27` synthetic attacks refused on demand)',
+    caveat: 'Release signing keys remain file-backed until HSM/KMS custody is integrated.',
+  },
+  {
+    phase: 'Phase 19',
+    artifact: 'p19_wizard.rs + console/',
+    evidenceClass: 'DEMONSTRATED',
+    scope: '7-step Setup Wizard (`POST /v1/setup/bundle`), Watch-Only rollout (`would_deny`/`would_hold`), Console SSO & `./trial.sh` Compose stack',
+    verifiedNumbers: '13 / 13 Phase 19 wizard & Watch-Only checks pass; identity/revocations/blocks always enforce under Watch-Only; OIDC PKCE S256 (`AINEB.Admin`/`AINEB.Viewer`) + token-holding BFF verified',
+    caveat: 'Extended to 14 operational screens in Phase 21 and verified with live Google OIDC in Phase 22.',
+  },
+  {
+    phase: 'Phase 18',
+    artifact: 'p18_management.rs + p18_identity.rs',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Gateway `/v1/` Management API, live SSE stream (`/v1/events/stream`), reversible Blocks vs permanent Revocations, and Ed25519 Approvals Inbox',
+    verifiedNumbers: 'Full Phase 18 API & identity test suites pass: reversible `/v1/blocks` freeze/unfreeze, SSE live telemetry, Ed25519-signed approval decisions, and role-scoped BFF auth',
+    caveat: 'Single-tenant local deployment; multi-tenant RBAC and external HSM signing for approval keys remain open.',
+  },
+  {
+    phase: 'Phase 17',
+    artifact: 'p17_multihost_results.json + p17_fuzz_results.json',
+    evidenceClass: 'DEMONSTRATED',
+    scope: '7-host Linux netns (`br0`) routed lab with `aineb-netem`/`nftables`, 12-target × 200k fuzzer, and audit restart fix (`AR1–AR4`/`Z3`)',
+    verifiedNumbers: '14 / 14 netns lab checks (10/50 ms revoke `103/399 ms p50`, leader failover `1.37 s`, SSF `215 ms`, Ph14→17 rolling upgrade `337` ok/`0` fail, 300 s soak `25,182` reqs/`0` fail); 12 / 12 fuzz targets (`2.4M` cases, `0` panics, `8.9 ms` max, `0` forged); `4/4` audit restart; `56/57` Ph15–17 mutants killed',
+    caveat: '7 namespaces still share one VM kernel and user-space delay (`aineb-netem`); no separate physical hosts, real WAN, NTP clock skew, or multi-day soak yet.',
+  },
+  {
+    phase: 'Phase 16',
+    artifact: 'p16_classifier_results.json + p16_saas_results.json',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Held-out InjecAgent + BIPIA prompt-injection classifier (`aineb-clf`) and SaaS platform agent tiers (DPoP & Bearer CIDR)',
+    verifiedNumbers: '13 / 13 classifier checks (`1 / 1,241` benign FP = `0.08%`; BIPIA code `68%` vs `4%` rules; honest `<1%–8%` on plain hidden text); 19 / 19 SaaS checks (tainted start, forced DLP, CIDR lock)',
+    caveat: 'Proves classifiers remain a secondary signal only (plain hidden instructions still slip past); tested against local SaaS/DPoP stand-in issuers.',
+  },
+  {
+    phase: 'Phase 15',
+    artifact: 'p15_ssf_results.json + p15_discover_results.json',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'OpenID SSF CAEP/RISC automated offboarding lifecycle and `aineb-discover` shadow-agent inventory',
+    verifiedNumbers: '26 / 26 SSF lifecycle checks (`0` live tokens across a 233-exchange offboarding race); 23 / 23 discovery checks across Zeek/VPC logs, `/proc`, and 10 MCP clients',
+    caveat: 'Verified against a local SSF transmitter stand-in rather than a live enterprise Entra ID / Okta tenant.',
+  },
+  {
+    phase: 'Phase 14',
+    artifact: 'p14_components + p14_gateway + p14_frost + p14_run',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'MCP manifest pinning, `Txn-Token`, DLP, Cedar/AuthZEN/WIMSE, FROST 2-of-3 signing, Biscuit (`DG1–DG20`), rootless `aineb-run`, Merkle witnesses & ML-DSA-65',
+    verifiedNumbers: '111 / 111 component checks (AgentDojo `48/60` stopped, `0/127` benign FP), 54 / 54 gateway, 20 / 20 FROST (`2.6–3.2 ms p50`), 12 / 12 `aineb-run` (`14/14` escapes blocked as `nobody`), 13 / 13 identity additions, 17 / 17 Ph13 compat; `102/102` Ph14 mutants killed',
+    caveat: 'FROST shares stored in local files; self-hosted Merkle log/witnesses (no Rekor v2); `ml-dsa` 0.1 crate unreviewed; AuthZEN tested against mock PDP.',
+  },
+  {
+    phase: 'Phase 13',
+    artifact: 'p13_idsvc + p13_waf + p13_scan + p13_deploy + p13_attack',
+    evidenceClass: 'DEMONSTRATED',
+    scope: '`aineb-idsvc` (RFC 8693 + live SPIRE 1.11.0), Go Coraza v3.3.3 CRS v4 WAF, `aineb-scan` (+ live Envoy 1.31.0), `aineb-deploy`, `aineb-attack`',
+    verifiedNumbers: '103 / 103 idsvc, 30 / 30 Coraza WAF, 31 / 31 `aineb-scan` (`10,001` files in `0.07–0.17 s`, `FO-01..06`), 23 / 23 deploy, 10 / 10 attack; `222/223` Ph7–13 mutants killed',
+    caveat: 'Tetragon policies generated & linted but not executed on a live Tetragon cluster; SPIRE & Envoy ran locally in lab.',
+  },
+  {
+    phase: 'Phase 12',
+    artifact: 'p12_tls_pq_results.json + p12_raft_results.json + p12_ha_smoke.json',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Post-quantum hybrid TLS 1.3 (`aws-lc-rs` `X25519MLKEM768`) and 3/5-node Raft HA `aineb-ra`',
+    verifiedNumbers: '27 / 27 PQ TLS checks (`2.18 ms p50`, `hybrid_required` rejects classical-only); 39 / 39 Raft HA checks (failover `339–445 ms p50`); 13 / 13 real-process HA smoke (`~1.0–1.3 s` SIGKILL recovery)',
+    caveat: '3-node Raft nodes ran on one VM (extended to 7 netns in Phase 17); file-based signing keys without HSM/KMS.',
   },
   {
     phase: 'Phase 11',
-    artifact: 'phase11_tls_results.json',
+    artifact: 'phase11_redis_results.json + phase11_tls_results.json',
     evidenceClass: 'DEMONSTRATED',
-    scope: 'Gateway TLS 1.3 termination (`rustls 0.23` / `ring`), optional mTLS CA admission, revocation over TLS & admin loopback guard',
-    verifiedNumbers: '17 / 17 checks pass (`TL1`–`TL13`): plain HTTP / garbage / TLS 1.2 refused, slow handshake cut @ `1.41 s`, live revoke cuts open TLS (`172 µs`), mTLS CA enforced, non-loopback admin blocked, `p50 2.40 ms` vs `2.17 ms` plain; 6/6 mutants killed',
-    caveat: '`ring` lacks post-quantum key exchange (needs `aws-lc-rs`); mTLS is admission control only (cert not bound to token agent ID); no cert hot-reload.',
+    scope: 'Cross-replica replay protection on real Redis 7 (`run_id` restart blackout) and TLS 1.3 / optional mTLS termination',
+    verifiedNumbers: '19 / 19 Redis 7 checks (`401` cross-replica replay, 16-thr × 2-rep = 1 served, down/READONLY `503`, `11 s` blackout, `2.12 ms p50`); 17 / 17 TLS 1.3 checks (`172 µs` live TLS revoke)',
+    caveat: 'Single Redis 7 instance (password auth, no TLS to Redis or Sentinel/Cluster failover tested yet).',
   },
   {
     phase: 'Phase 10',
-    artifact: 'phase10_gateway_results.json',
+    artifact: 'phase10_gateway_results.json + phase10_binaries_smoke.json',
     evidenceClass: 'DEMONSTRATED',
-    scope: 'Compiled Rust HTTP gateway (`aineb-gateway` / `server.rs`) over real loopback TCP',
-    verifiedNumbers: '101 / 101 checks pass (16 auth, 30 http incl. 22 smuggling/traversal/slowloris attacks, 17 revocation, 24 prompt-injection story, 14 limits incl. 160-req concurrent soak = 0 allowed)',
-    caveat: 'Single 1-vCPU VM over loopback; HTTP/1.1 client-side & HTTP/1.0 upstream; TLS & Redis added in Phase 11.',
+    scope: 'Compiled Rust HTTP gateway (`aineb-gateway`) over real TCP and live multi-binary smoke test',
+    verifiedNumbers: '101 / 101 E2E TCP checks (22 smuggling/traversal/slowloris attacks blocked, 160-req forged soak = 0 allowed); 16 / 16 multi-binary smoke checks',
+    caveat: 'Loopback single-VM baseline; extended with PQ TLS, Raft, WAF, MCP, and 7-host netns in Phases 11–17.',
   },
   {
-    phase: 'Phase 10',
-    artifact: 'phase10_binaries_smoke.json',
+    phase: 'Phase 7–9',
+    artifact: 'phase7/8/9 matrices + Linux 6.18 eBPF C4 & map audit',
     evidenceClass: 'DEMONSTRATED',
-    scope: 'Live multi-process smoke test (`aineb-ra` + `aineb-gateway` + `aineb-tool` + Python upstream)',
-    verifiedNumbers: '16 / 16 checks pass including mid-flight `aineb-ra` restart (epoch 1 -> 2), revoked socket drop, and persisted disk audit log (8 hash-chained records + checkpoints)',
-    caveat: 'File-based key custody (`secrets_dir`); `aineb-tool mint` stands in for a real Identity Service.',
-  },
-  {
-    phase: 'Phase 7',
-    artifact: 'phase7_security_matrix.json',
-    evidenceClass: 'DEMONSTRATED',
-    scope: 'Identity-Service Ed25519 postcard tokens + agent PoP (Rust 1.75)',
-    verifiedNumbers: '24 attacks (61 subcases) -> 0 unexpected ALLOW, 0 wrong Deny reasons; T14 legacy ALLOW closed',
-    caveat: 'Keys read from local files; production HSM/TPM custody & real IdP still open.',
-  },
-  {
-    phase: 'Phase 7b',
-    artifact: 'phase7_replay_results.json',
-    evidenceClass: 'DEMONSTRATED',
-    scope: 'Gateway-group PoP binding (`aineb-pop-v2\\0`) + atomic fail-closed nonce store',
-    verifiedNumbers: '5 checks (22 subcases) -> 0 unexpected ALLOW; 16-thread x 2-replica x 20-round race = 1 ALLOW + 15 replays; 6/6 mutations killed',
-    caveat: 'Shared atomic `SET NX EX` store is verified at library level, not yet wired into `server.rs`.',
-  },
-  {
-    phase: 'Phase 8/10',
-    artifact: 'phase7_revocation_results.json',
-    evidenceClass: 'DEMONSTRATED',
-    scope: '3-axis push revocation + durable `aineb-ra` log + 300 ms stale-fence over real loopback TCP',
-    verifiedNumbers: '8 gateways, 6,000 victim sockets closed (5.3 ms p50, 10.1 ms p95, 11.8 ms p99, 12.9 ms max); 200 bystanders untouched; fence @ 300.6 ms; heal 99.6 ms; 18/18 revoke+RA mutants killed',
-    caveat: 'Single-host loopback and single `aineb-ra` instance (no WAN jitter or HA RA failover yet).',
-  },
-  {
-    phase: 'Phase 8',
-    artifact: 'phase7_kernel_cutoff_results.json',
-    evidenceClass: 'DEMONSTRATED',
-    scope: 'Linux 6.18.44 cgroup_skb/egress map flip + SOCK_DESTROY (`ss -K`)',
-    verifiedNumbers: '30 open connections: 3 pkts leaked within 0.17 ms; 30/30 closed in 2.6 ms p50 (3.8 ms max); 10,901/10,901 bystander pkts clean',
-    caveat: 'Python + hand-assembled BPF lab rig (1 vCPU); needs Rust `aya` daemon + direct netlink.',
-  },
-  {
-    phase: 'Phase 8',
-    artifact: 'phase8_extras_results.json',
-    evidenceClass: 'DEMONSTRATED',
-    scope: 'Server-side Taint/IFC, 4-mode Risk State Machine, Approvals, Canaries/Honeypot, KMS Audit Log',
-    verifiedNumbers: '69 / 69 checks pass (12 taint, 12 approval, 17 canary, 7 honeypot, 11 audit, 10 e2e); 23/23 mutations killed',
-    caveat: 'Canaries miss split/reversed/spaced/encrypted exfil (CA11–CA13); post-checkpoint audit tail unprotected (AU9).',
-  },
-  {
-    phase: 'Phase 9',
-    artifact: 'phase9_bypass_results.json',
-    evidenceClass: 'DEMONSTRATED',
-    scope: 'Linux 6.18.44 eBPF cgroup bypass closure across 5 policy designs (C0 -> C4)',
-    verifiedNumbers: '13/13 BPF programs verified; bypasses cut 9 -> 8 -> 5 -> 4 -> 2 root-only (AF_PACKET, AF_NETLINK); 0 bypasses unprivileged; 16/16 IPv6 logic tests (4/4 mutants killed)',
-    caveat: 'VM had `ipv6.disable=1` (IPv6 tested via `BPF_PROG_TEST_RUN`, not live wire sockets).',
-  },
-  {
-    phase: 'Phase 9',
-    artifact: 'phase9_map_memory_results.json',
-    evidenceClass: 'DEMONSTRATED',
-    scope: 'Linux 6.18.44 BPF hash map memlock & lookup latency audit (IMP-06 fact-check)',
-    verifiedNumbers: '64K prealloc = 6 MB (-94% vs 1M), 72–117 ns (82 ns net); 1M empty 96 -> 16 MB; 1M full noprealloc = 104 MB & ~2x slower insert; 16.7M prealloc = 1,536 MB (no OOM)',
-    caveat: 'Measured on 4 GB 1-vCPU VM with 16 B key / 16 B value; 1.73 us claim not reproduced.',
+    scope: 'Ed25519 postcard tokens + PoP, 3-axis push revoke, kernel cutoff, Taint/IFC, Canaries, and eBPF C4 confinement',
+    verifiedNumbers: 'Token `61/61`, Replay `22/22`, Revoke `6/6` (6,000 sockets `3.9–4.2 ms` / `5.3 ms` p50), Kernel cutoff `4/4` (30/30 `2.6 ms` p50), Ph8 `69/69`, Ph9 `111` bypass outcomes (`0` unpriv), `64K` prealloc `6 MB` (`82 ns`)',
+    caveat: 'IPv6 verified via `BPF_PROG_TEST_RUN` only (VM had `ipv6.disable=1`); canaries miss split/encrypted exfil (`CA11–CA13`).',
   },
   {
     phase: 'Cross-Phase',
-    artifact: 'phase11/mutation_testing.json',
+    artifact: 'research/evidence/reproduce.sh --mutants',
     evidenceClass: 'DEMONSTRATED',
-    scope: '112 deliberate security breakages across 8 subsystems (gateway, Redis, TLS/admin, RA persistence, IPv6, Phase 8, revocation, token/replay)',
-    verifiedNumbers: '111 / 112 KILLED (35/35 server, 7/7 Redis `N1`–`N7`, 6/6 TLS/admin `T1`–`T6`, 6/6 RA rollback `Q6`, 4/4 IPv6, 23/23 Phase 8, 12/12 revocation, 18/19 token+replay); sole survivor harmless duplicate',
-    caveat: 'Mutation sweeps run on single-host lab binaries; PQ TLS (`aws-lc-rs`), HA RA, Redis HA/TLS, and multi-host lab remain open.',
+    scope: '382 deliberate security breakages across Phases 7–17 (`222/223` Ph7–13, `102/102` Ph14, `56/57` Ph15–17 + `4/4` kernel)',
+    verifiedNumbers: '380 / 382 KILLED (`376/378` in `reproduce.sh --mutants` + `4/4` kernel IPv6); only 2 survivors are harmless equivalent duplicates (`M7`, `A17`)',
+    caveat: 'Mutation sweeps prove tests catch broken checks in lab; they do not replace multi-host WAN soak, HSM custody, or a third-party pen test.',
   },
   {
-    phase: 'Production',
-    artifact: 'PQ TLS + mTLS Bind + HA RA + Multi-Host + AgentDojo',
+    phase: 'Remaining Open',
+    artifact: 'HSM/KMS + Entra/Okta Tenants + Rekor v2 + Pen Test',
     evidenceClass: 'UNTESTED',
-    scope: 'Post-quantum `aws-lc-rs`, mTLS-to-identity binding, HA `aineb-ra`, Redis failover/TLS, live IPv6 wire test, multi-host WAN soak, and AgentDojo ASR/FPR/p99',
-    verifiedNumbers: 'Not yet benchmarked in production topology',
-    caveat: 'Explicitly tracked as UNTESTED until PQ TLS / HA / multi-host / live IPv6 / AgentDojo runs produce committed result files.',
+    scope: 'Hardware HSM/KMS custody for keys & FROST shares, live Entra ID / Okta enterprise tenants, Rekor v2 external witness / FIPS ML-DSA review, Raft node-to-node TLS, multi-day soak, and third-party pen test',
+    verifiedNumbers: 'Explicitly tracked as remaining open items after Phase 22 closed multi-VM GCP, WAN, Redis failover, ILB, live IPv6/C6, OpenSSL 3.5 PQ, GKE Tetragon, Google+SPIRE, OPA, Envoy & Prompt Guard 2',
+    caveat: 'Costorah AINEB keeps every remaining production-hardening gap visible until tested end-to-end.',
   },
 ];
 
@@ -168,37 +208,37 @@ export const IMP_VERDICTS: ImpVerdictRow[] = [
   {
     id: 'IMP-01',
     claim: 'Envoy stale route cache; set clear_route_cache in HttpConnectionManager',
-    verdict: 'Mitigated by design',
+    verdict: 'Mitigated & Envoy 1.31 verified',
     verdictTone: 'positive',
-    evidence: 'clear_route_cache belongs on ext_authz, not HCM. In Phase 10 aineb-gateway, routing runs after auth against a default-deny table (unknown prefix -> 404). Keep the Envoy rule only if Envoy stays in front (Envoy itself was not in the lab).',
+    evidence: 'clear_route_cache belongs on ext_authz, not HCM. In aineb-gateway, routing runs after auth against a default-deny table (404). Phase 13 aineb-scan audits live Envoy fleets (31/31) and Phase 22 live Envoy 1.31.0 integration (13/13) verified merge_slashes fails closed as BadPop.',
   },
   {
     id: 'IMP-02',
     claim: 'File-based route discovery delays revocation; use atomic rename',
-    verdict: 'Replaced (5.3 ms p50)',
+    verdict: 'Replaced (3-Zone GCP Raft+FROST)',
     verdictTone: 'positive',
-    evidence: 'Replaced with a signed push channel from durable aineb-ra. 6,000 open connections closed in 5.3 ms p50 (10.1 ms p95, 11.8 ms p99, 12.9 ms max), 300.6 ms fence, 99.6 ms heal catch-up, 18/18 revoke+RA mutants killed.',
+    evidence: 'Replaced with signed push revocation from 3-zone Raft + FROST 2-of-3 aineb-ra: 10 ms p50 3-zone ack (56/56 PASS), 6.3 s sysrq b crash recovery with 0 lost revocations, 3.6 ms FROST p50, and 26/26 US↔Mumbai WAN resilience.',
   },
   {
     id: 'IMP-03',
     claim: 'envoy.string filter state not hashable; upstream pools shared across identities',
-    verdict: 'Not applicable by design',
+    verdict: 'Not applicable & Envoy pool guarded',
     verdictTone: 'positive',
-    evidence: 'Phase 10 aineb-gateway binds exactly one authenticated identity per TCP connection (test G9 returns 403 and drops socket on switch) and opens a fresh upstream connection per request.',
+    evidence: 'aineb-gateway binds one authenticated identity per TCP/TLS socket (G9 drops on switch). Phase 22 live Envoy 1.31.0 tests (13/13) proved shared Envoy pools trip ConnectionIdentityMismatch and documented per-downstream pooling + 1 s idle timeout.',
   },
   {
     id: 'IMP-04',
     claim: 'Agent-held keys let an agent claim any human (T14)',
-    verdict: 'Done & tested (custody open)',
+    verdict: 'Done & Google/SPIRE proven (HSM open)',
     verdictTone: 'positive',
-    evidence: 'Identity-Service Ed25519 tokens + gateway-bound PoP pass 24 attacks / 61 subcases with 0 unexpected allows. Real IdP service and HSM/TPM key custody remain open.',
+    evidence: 'Identity-Service Ed25519 tokens (61/61), Phase 13/22 real Google OIDC + live SPIRE 1.11 JWT-SVID (103/103 + 8/8), and Phase 14 Biscuit sub-agent attenuation (DG1–DG20) eliminate agent-forged claims. HSM/KMS key custody remains open.',
   },
   {
     id: 'IMP-05',
     claim: 'Cannot attribute encrypted traffic at layer 4',
-    verdict: 'Accepted, solved at L7',
+    verdict: 'Accepted, solved at L7 + C6 + GKE',
     verdictTone: 'neutral',
-    evidence: 'Accepted as a fundamental L4 reality. Solved at L7 via verified identity + signed hash-chained audit log, paired with Phase 9 C4 kernel confinement (2/17 root-only bypasses, 0 unprivileged).',
+    evidence: 'Solved at L7 via OpenSSL 3.5-interoperable PQ TLS 1.3 (18/18), MCP pinning, OPA AuthZEN (14/14), and dual-signed Merkle receipts — paired with dual-stack eBPF C5/C6 (21/21 blocked), rootless aineb-run (14/14), and GKE Tetragon 1.8.0 (14/14).',
   },
   {
     id: 'IMP-06',
@@ -212,69 +252,57 @@ export const IMP_VERDICTS: ImpVerdictRow[] = [
 export const HONESTY_RULES: HonestyRule[] = [
   {
     number: '01',
-    title: 'No PASS without a result file',
-    detail: 'Every claim must point to a committed JSON result file and a reproducible command that regenerates it.',
+    title: 'No PASS without a reproducible artifact',
+    detail: 'Every Phases 7–22 claim ties back to a committed JSON result, multi-VM cloud run log, and `research/evidence/reproduce.sh` + `SHA256SUMS`.',
   },
   {
     number: '02',
     title: 'Every defense gets a deliberate-break test',
-    detail: 'A security test that cannot fail when its check is deleted does not count — verified via 111/112 mutation testing across 8 groups.',
+    detail: 'A security test that cannot fail when its check is deleted does not count — verified via 380/382 core mutation kills plus Phase 22 real-failure cloud drills.',
   },
   {
     number: '03',
-    title: 'Known gaps stay visible until closed',
-    detail: 'Phase 11 closed TLS 1.3 and shared Redis 7; remaining gaps (PQ TLS, mTLS identity bind, HA RA, Redis HA/TLS, multi-host, live IPv6) stay listed until proven.',
+    title: 'Remaining gaps stay visible after Phase 22',
+    detail: 'Phase 22 closed multi-VM GCP, WAN, ILB, live IPv6/C6, OpenSSL 3.5 PQ, GKE Tetragon, Google+SPIRE, OPA, Envoy & Prompt Guard 2; HSM, Entra/Okta tenants, Rekor v2, and pen test stay honestly open.',
   },
 ];
 
 export const NOT_PROVEN_ITEMS: NotProvenItem[] = [
   {
     id: 'NP-01',
-    area: 'Post-Quantum TLS, mTLS Identity Binding & Cert Hot-Reload',
-    gap: 'Phase 11 added TLS 1.3 + optional mTLS (17/17 pass), but `ring` has no post-quantum key exchange, mTLS only gates connection admission (not bound to the token agent identity), and cert rotation requires a restart.',
-    nextStep: 'Switch rustls crypto backend to `aws-lc-rs` (`X25519MLKEM768`), bind client cert SAN/key to token agent ID, and add SIGHUP/hot cert reload.',
+    area: 'Hardware HSM / Cloud KMS Custody & FROST Share Hardware',
+    gap: 'Gateway, IdP, release, audit, and FROST 2-of-3 signing shares currently live in local files (`secrets_dir`), not PKCS#11 HSMs, Cloud KMS, or TPM/TEE enclaves.',
+    nextStep: 'Move signing keys and FROST shares into HSM/Cloud KMS and add hardware workload attestation (P2-9).',
   },
   {
     id: 'NP-02',
-    area: 'Redis HA Failover & TLS to Redis',
-    gap: 'Phase 11 wired real Redis 7 shared replay protection (19/19 pass), but tested a single loopback instance with password-only auth (no TLS to Redis, no cluster/Sentinel failover).',
-    nextStep: 'Add TLS transport to Redis and verify Sentinel/Cluster failover plus restart blackout behavior across separate hosts.',
+    area: 'Live Enterprise Entra ID / Okta & SaaS Agent Tenants',
+    gap: 'Phase 22 verified real Google OIDC SSO + SPIRE `1.11` live (`8/8`), but enterprise Entra ID / Okta SSF transmitters and third-party SaaS runtimes (Copilot Studio, Bedrock) were tested only against local stand-ins.',
+    nextStep: 'Run end-to-end SSF offboarding and DPoP/Bearer checks against live Entra ID, Okta, and managed SaaS agent tenants.',
   },
   {
     id: 'NP-03',
-    area: 'High-Availability `aineb-ra`',
-    gap: '`aineb-ra` persists its epoch log across restarts (16/16 smoke pass), but runs as a single instance with no HA failover.',
-    nextStep: 'Add replicated consensus / active-standby RA failover with monotonic epoch fencing across nodes.',
+    area: 'External Transparency Log (Rekor v2) & FIPS ML-DSA Review',
+    gap: 'Merkle receipts + 2-of-3 witnesses are self-hosted (not anchored to Rekor v2), and the `ml-dsa` 0.1 crate used for ML-DSA-65 signatures has not undergone an external FIPS/cryptographic audit.',
+    nextStep: 'Anchor Merkle checkpoints to Rekor v2 and upgrade to a FIPS-reviewed ML-DSA implementation once available.',
   },
   {
     id: 'NP-04',
-    area: 'HSM/TPM Key Custody & Real IdP',
-    gap: 'Keys are currently read from local files (`secrets_dir`), and `aineb-tool mint` is a CLI stand-in rather than a production Identity Service.',
-    nextStep: 'Back signing keys with HSM/KMS and hardware TPM/TEE workload attestation (P2-9).',
+    area: 'Raft Node-to-Node TLS & Multi-Day Continuous Cloud Soak',
+    gap: 'Phase 22 verified 3-zone GCP HA (`56/56`), US↔Mumbai WAN (`26/26`), and GCP ILB load (`4,315 req/s`) over cloud runs, and `5200aca` bounded audit memory — but Raft peer links are HMAC-authenticated (not mTLS) and a multi-day continuous soak with NTP skew has not been run yet.',
+    nextStep: 'Add mTLS between Raft peers and execute a 72-hour continuous multi-zone soak with injected clock drift.',
   },
   {
     id: 'NP-05',
-    area: 'Multi-Host WAN Latency & Long Soak',
-    gap: 'All Phase 10–11 gateway (101/101), Redis (19/19), TLS (17/17), and revocation (5.3 ms p50) benchmarks ran on one 1-vCPU Linux 6.18 VM over loopback (replicas were 2 instances in one process).',
-    nextStep: 'Run multi-host replicas with real network delay, NTP clock-skew tests, and multi-hour soak benchmarks.',
+    area: 'Known Probabilistic Limits & WebAuthn Phone Approvals',
+    gap: 'Phase 22 proved Meta Llama Prompt Guard 2 (`86M`) catches `100%` of explicit overrides with `0%` FP yet only `0.6–1.3%` of subtle hidden indirect text, and canaries miss split/encrypted exfil (`CA11–CA13`). Console approvals use Ed25519 keys without browser WebAuthn phone push yet.',
+    nextStep: 'Keep deterministic containment (Taint/IFC, eBPF C6, Tetragon, approvals) primary and add FIDO2 WebAuthn phone approvals (`P1-7`).',
   },
   {
     id: 'NP-06',
-    area: 'Live IPv6 Wire Sockets',
-    gap: 'The Linux 6.18 test VM had `ipv6.disable=1`, so IPv6 / IPv4-mapped / UDP6 logic was verified inside the kernel via `BPF_PROG_TEST_RUN` only (4/4 mutants killed).',
-    nextStep: 'Re-run `bypass_rig.py` on an IPv6-enabled Linux 6.x host to confirm live wire blocking.',
-  },
-  {
-    id: 'NP-07',
-    area: 'Envoy Lab Verification',
-    gap: 'Envoy was not available in the lab VM, so Envoy `ext_authz` (`clear_route_cache`, `failure_mode_allow: false`) and `ext_proc` configs remain untested live.',
-    nextStep: 'Test Envoy integration directly if Envoy is kept in front of `aineb-gateway`.',
-  },
-  {
-    id: 'NP-08',
-    area: 'Kernel C -> Rust `aya` Port & Known Caveats',
-    gap: 'Phase 9 kernel policy is still C + Python rig (not yet Rust `aya`); canaries miss split/encrypted exfil (CA11–CA13), and post-checkpoint audit tail remains open (AU9).',
-    nextStep: 'Port C4 hooks + direct netlink `SOCK_DESTROY` to Rust `aya`, anchor Merkle checkpoints externally, and run AgentDojo.',
+    area: 'Independent Third-Party Penetration Test',
+    gap: 'All 380/382 core mutation kills, 2.4M fuzz cases, and Phase 22 GCP/GKE/integration suites are internal engineering verification — no external red team or cryptographic audit has reviewed the system yet.',
+    nextStep: 'Commission an independent security audit and red-team engagement prior to general production availability.',
   },
 ];
 
@@ -338,32 +366,32 @@ export const BIVALVE_COMPARISON: BivalveComparisonRow[] = [
   {
     dimension: 'Core Security Question',
     bivalve: '"What is the agent reading?" (probabilistic prompt/content classifiers)',
-    aineb: '"Where can the agent go & what effects can it trigger?" (deterministic containment first, detection second)',
+    aineb: '"Where can the agent go & what effects can it trigger?" (deterministic containment primary; live Meta Llama Prompt Guard 2 86M secondary with fail-safe taint)',
   },
   {
-    dimension: 'Envoy Interception Hook',
-    bivalve: 'Content inspection filter over prompts/inputs',
-    aineb: '`ext_authz` (request-time Ed25519/PoP, `failure_mode_allow: false`) + `ext_proc` (MCP tool response tainting) + default `403` route',
+    dimension: 'Gateway, WAF, OPA & MCP',
+    bivalve: 'Content inspection filter over prompts/inputs; no MCP pinning or external PDP verification',
+    aineb: 'OpenSSL 3.5-verified PQ TLS 1.3 (`X25519MLKEM768`) + Envoy `1.31.0` + Coraza CRS v4 WAF + live OPA `v1.23.2` AuthZEN (`14/14`) + MCP pinning + DLP + `Txn-Token`',
   },
   {
-    dimension: 'Network & Kernel Layer',
-    bivalve: 'No Linux kernel socket enforcement; vulnerable to direct egress bypasses',
-    aineb: 'Linux 6.18 eBPF task-aware cgroup-root policy (`C4`) blocking UDP/QUIC/IPv6/inherited FDs + 2.6 ms `SOCK_DESTROY` cutoff',
+    dimension: 'Network, Kernel & GKE Layer',
+    bivalve: 'No Linux kernel or Kubernetes enforcement; vulnerable to direct egress & metadata bypasses',
+    aineb: 'Dual-stack eBPF `C5`/`C6` (`21/21` bypasses blocked incl. inbound listeners) + rootless `aineb-run` (`14/14`) + GKE `1.36` Tetragon `1.8.0` (`14/14`, `0` overhead) + `aineb-hostd`',
   },
   {
     dimension: 'Delegation & Identity',
     bivalve: 'Flat session context / bearer tokens',
-    aineb: 'Identity-Service-signed Ed25519 `postcard` claims (`human`, classes, `cnf`) + gateway-bound per-request PoP + atomic 11 s nonce store',
+    aineb: 'Real Google OIDC + SPIRE `1.11` JWT-SVID (`8/8`) + Ed25519 PoP + Biscuit (`DG1–DG20`) + SaaS DPoP tiers + OpenID SSF offboarding',
   },
   {
-    dimension: 'Lethal Trifecta & Risk',
-    bivalve: '3 coarse verdicts reliant on catching the injection text',
-    aineb: 'Server-side SPIFFE-keyed Taint/IFC + 4-mode monotonic risk machine (`Open -> Narrow -> Quarantine -> Closed`) x 4 effect classes',
+    dimension: 'Lethal Trifecta & Operations',
+    bivalve: '3 coarse verdicts reliant on catching injection text',
+    aineb: 'Gateway Taint/IFC + 4-mode risk machine + Canary Honeypot + Watch-Only rollout + signed releases/rollbacks (`21/21`) + 14-screen Console & Grafana telemetry',
   },
   {
-    dimension: 'Audit & Evidence',
-    bivalve: 'Claims input looked clean; no delegation-bound receipts',
-    aineb: 'Compiled Phase 10–11 `aineb-gateway` (TLS 1.3 + Redis 7) + dedicated KMS/HSM Ed25519 hash-chained receipts + per-tenant HMAC + 111/112 mutation testing + explicit Not-Proven list',
+    dimension: 'Multi-VM Cloud HA & Proof',
+    bivalve: 'Claims input looked clean; no multi-zone HA or mutation proof',
+    aineb: '3-zone GCP Raft+FROST (`56/56`, `10 ms` ack), US↔Mumbai WAN (`26/26`), GCP ILB (`4,315 req/s`), cross-zone Redis (`19/19`), `2.4M` fuzz, `380/382` mutants + `reproduce.sh`',
   },
 ];
 
@@ -371,72 +399,72 @@ export const PRIORITIZED_ROADMAP: RoadmapFeatureRow[] = [
   {
     priority: 'P0-1',
     feature: 'Server-Side Taint / Information-Flow Control (IFC)',
-    whyItBeatsBivalve: 'Stops lethal-trifecta exfiltration structurally without needing to detect the prompt injection text at all (CaMeL model).',
+    whyItBeatsBivalve: 'Stops lethal-trifecta exfiltration structurally even when Meta Llama Prompt Guard 2 86M misses 98.7% of subtle indirect text.',
     effort: 'Medium',
-    status: 'DEMONSTRATED (Phase 8 crate · 12/12 checks)',
+    status: 'DEMONSTRATED (Phases 8–22 · AgentDojo 48/60 + PG2 9/9)',
   },
   {
     priority: 'P0-2',
     feature: 'Graduated Risk State Machine (Open → Narrow → Quarantine → Closed)',
     whyItBeatsBivalve: 'Monotonic escalation crossed with Read / WriteReversible / WriteIrreversible / Money; only Narrow auto-decays (300s).',
     effort: 'Low',
-    status: 'DEMONSTRATED (Phase 8 crate)',
+    status: 'DEMONSTRATED (Phases 8–22 + Watch-Only & 14-Screen Console)',
   },
   {
     priority: 'P0-3',
     feature: 'Attenuable Capability Tokens (Biscuit) Bound to Identity',
-    whyItBeatsBivalve: 'Replaces flat tokens with Datalog-checked offline-attenuable tokens so parent agents hand child agents strictly narrower rights.',
+    whyItBeatsBivalve: 'Replaces flat tokens with offline-attenuable tokens so parent agents hand child sub-agents strictly narrower rights.',
     effort: 'Medium',
-    status: 'Planned (builds on Phase 7 Ed25519 PoP)',
+    status: 'DEMONSTRATED (Phase 14–22 · DG1–DG20 + Google/SPIRE 8/8)',
   },
   {
     priority: 'P0-4',
-    feature: 'KMS Action Receipts + Transparency Log (Rekor Model)',
-    whyItBeatsBivalve: 'Proves what was authorized (action + delegation + taint/mode) using a dedicated KMS key and per-tenant keyed HMAC.',
+    feature: 'Dual-Signed Action Receipts + Merkle Log & Bounded Telemetry',
+    whyItBeatsBivalve: 'Proves what was authorized (action + delegation + taint/mode) with 2-of-3 witnesses, bounded memory (`5200aca`), and Grafana metrics.',
     effort: 'Medium',
-    status: 'DEMONSTRATED (11/11 checks; external Rekor anchor next)',
+    status: 'DEMONSTRATED (Phases 14–21 · Grafana 17/17; Rekor v2 open)',
   },
   {
     priority: 'P1-5',
-    feature: 'Cedar Policy Engine + Argument-Level Firewall',
-    whyItBeatsBivalve: 'Formally analyzable authorization policies validating structured MCP tool arguments before execution.',
+    feature: 'Cedar Policy Engine + Live OPA v1.23.2 AuthZEN PDP',
+    whyItBeatsBivalve: 'Formally analyzable policies + live external OPA AuthZEN evaluation (`~3.5 ms`, `0.02 s` reload, fail-closed on outage).',
     effort: 'Medium',
-    status: 'Next (Unified Gateway)',
+    status: 'DEMONSTRATED (Phase 14 + Phase 22 live OPA 14/14)',
   },
   {
     priority: 'P1-6',
-    feature: 'MCP Manifest Pinning (Tool Rug-Pull Defense)',
-    whyItBeatsBivalve: 'Cryptographically pins MCP tool schemas & descriptions; Bivalve has no tool-definition integrity defense.',
+    feature: 'MCP Manifest Pinning (Tool Rug-Pull Defense) + DLP + Signed Releases',
+    whyItBeatsBivalve: 'Cryptographically pins MCP tool schemas, scans outbound payloads, and rolls back signed policy releases in one click.',
     effort: 'Low–Med',
-    status: 'Next (Unified Gateway)',
+    status: 'DEMONSTRATED (Phases 14 & 20 · 111+54 + 21/21 releases)',
   },
   {
     priority: 'P1-7',
     feature: 'WebAuthn "Sign What You See" Human Approvals',
     whyItBeatsBivalve: 'Hardware-backed human approval bound to the exact action hash, session, and taint epoch.',
     effort: 'Medium',
-    status: 'Core approval engine DEMONSTRATED (12/12); WebAuthn UI next',
+    status: 'Ed25519 Console Inbox DEMONSTRATED (Ph18); WebAuthn UI next',
   },
   {
     priority: 'P1-8',
     feature: 'Canary Tokens + Honeypot Quarantine Sink',
     whyItBeatsBivalve: 'Near-zero false positives; traps exfiltrators with fake 200 OK while protecting real upstreams.',
     effort: 'Low–Med',
-    status: 'DEMONSTRATED (24/24 Phase 8 checks)',
+    status: 'DEMONSTRATED (Phases 8–19 · 24/24 core checks)',
   },
   {
     priority: 'P2-9',
     feature: 'Attested Agent Identity (TEE + Prompt/Tool Measurement)',
     whyItBeatsBivalve: 'Hardware-attested workload + manifest measurement defeats rooted-host PoP key theft and agent drift.',
     effort: 'High',
-    status: 'Horizon',
+    status: 'Open / Horizon (SPIRE 1.11.0 SVID done in Ph13; TEE next)',
   },
   {
     priority: 'P2-10',
-    feature: 'Post-Quantum Hybrid (ML-KEM TLS + ML-DSA Receipts)',
-    whyItBeatsBivalve: 'Keeps long-lived audit receipt chains unforgeable against harvest-now, forge-later adversaries.',
+    feature: 'Post-Quantum Hybrid (X25519MLKEM768 TLS + ML-DSA-65 Receipts)',
+    whyItBeatsBivalve: 'Protects sessions and long-lived audit chains against harvest-now, decrypt/forge-later adversaries.',
     effort: 'Medium',
-    status: 'Horizon',
+    status: 'DEMONSTRATED (Ph12 27/27 + Ph22 OpenSSL 3.5.10 18/18 + ML-DSA-65)',
   },
   {
     priority: 'P2-11',
@@ -477,26 +505,26 @@ export function generateBlueprintMarkdown(): string {
       `| ${r.priority} | ${r.feature} | ${r.whyItBeatsBivalve} | ${r.effort} | ${r.status} |`
   ).join('\n');
 
-  return `# Costorah AINEB — Engineering Evidence & Architecture Spec (Phases 7–11)
+  return `# Costorah AINEB — Engineering Evidence & Architecture Spec (Phases 1–22)
 
-> **Core Thesis**: Bivalve asks *"what is the agent reading?"* (probabilistic detection). Costorah AINEB enforces *"where can the agent go and what effects can it trigger?"* (deterministic L7 + L4 containment first, detection second).
+> **Core Thesis**: Bivalve asks *"what is the agent reading?"* (probabilistic detection). Costorah AINEB enforces *"where can the agent go and what effects can it trigger?"* — proven across Phases 1–22 on separate GCP multi-zone VMs (\`4,315 req/s\` ILB, \`56/56\` Raft+FROST, \`26/26\` US↔Mumbai WAN), dual-stack Kernel \`C6\` + GKE Tetragon \`1.8.0\`, OpenSSL \`3.5.10\` PQ interop, live Google OIDC + SPIRE, OPA \`v1.23.2\` AuthZEN, Envoy \`1.31.0\`, Meta Llama Prompt Guard 2, signed releases, \`aineb-hostd\`, and the 14-screen Console.
 
 ## 1. Evidence-Based Improvement Plan (IMP-01 to IMP-06)
 
-| ID | Original Plan Claim | Verdict | Measured Lab Evidence |
+| ID | Original Plan Claim | Verdict | Measured Evidence |
 |---|---|---|---|
 ${impLines}
 
 ### Three Rules to Keep It Honest
 ${rulesLines}
 
-## 2. Verified Evidence Matrix (Phases 7, 7b, 8, 9, 10 & 11)
+## 2. Verified Evidence Matrix (Phases 7–22)
 
 | Phase | Artifact | Evidence Class | Verified Measurements | Caveat |
 |---|---|---|---|---|
 ${evidenceLines}
 
-## 3. What Is Still Open / NOT Proven (Read Before Trusting Any Number)
+## 3. What Is Still Open / Remaining Items (After Phase 22)
 
 ${notProvenLines}
 
@@ -506,8 +534,10 @@ ${notProvenLines}
 |---|---|---|---|---|
 ${roadmapLines}
 
-## 5. Threat Model & Evaluation Plan
-- **Threats Covered**: TLS 1.2 / plain HTTP downgrade & slow handshakes (17/17 checks), cross-replica replay & Redis restart/read-only failure (19/19 checks), HTTP smuggling/traversal/slowloris (22 attacks), G9 connection identity swap, durable RA epoch rollback (Q6), delegation swap (T14), cross-gateway PoP replay (T16), UDP/QUIC/IPv6/inherited-FD kernel bypass (C4), confused deputy / lethal trifecta, encoded canary exfiltration, threat-feed poisoning (P2-11), tool rug-pulls (P1-6).
-- **Target Metrics**: Attack Success Rate (ASR), False-Positive Rate (FPR), and p99 gateway latency evaluated on **AgentDojo**.
+## 5. Reproducible Verification Commands
+- \`bash research/evidence/reproduce.sh\` — runs Phases 7–17 core suites and verifies \`SHA256SUMS\`.
+- \`bash research/evidence/reproduce.sh --multihost\` — runs Phase 17 7-host Linux \`br0\` netns lab (\`14/14\`, 300 s soak).
+- \`bash research/evidence/reproduce.sh --mutants\` — runs \`376/378\` mutation sweep (\`380/382\` with \`4/4\` kernel IPv6).
+- \`cd aineb/deploy/compose && ./trial.sh up\` — launches local Docker Compose stack + 14-screen Console, \`aineb-hostd\`, \`aineb-attack\`, and Grafana telemetry.
 `;
 }

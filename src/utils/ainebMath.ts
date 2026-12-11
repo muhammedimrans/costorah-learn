@@ -161,10 +161,18 @@ export function evaluateAinebGate(
   );
 
   const staleFenceTriggered = input.raHeartbeatAgeMs >= STALE_FENCE_MS;
+  const promptGuardState = input.promptGuard ?? 'clean';
+  const promptGuardTainted =
+    promptGuardState === 'pg2_86m_flagged' ||
+    promptGuardState === 'pg2_sidecar_down';
+  const effectiveUntrusted =
+    input.untrustedSeen ||
+    input.agentTier === 'saas_dpop' ||
+    promptGuardTainted;
   const isHighImpact =
     input.effect === 'WriteIrreversible' || input.effect === 'Money';
   const lethalTrifectaActive =
-    input.untrustedSeen && (input.sensitiveSeen || isHighImpact);
+    effectiveUntrusted && (input.sensitiveSeen || isHighImpact);
 
   const buildResult = (
     decision: GateDecision,
@@ -174,11 +182,15 @@ export function evaluateAinebGate(
     canaryMatchedEncoding: CanaryEncoding,
     upstreamCalled: boolean,
     httpStatus: number,
-    decisionSummary: string
+    decisionSummary: string,
+    watchOnlyBypass?: 'would_deny' | 'would_hold'
   ): GateSimulationResult => {
     const taintFlags: string[] = [];
-    if (input.untrustedSeen) taintFlags.push('UNTRUSTED_SEEN');
+    if (effectiveUntrusted) taintFlags.push('UNTRUSTED_SEEN');
     if (input.sensitiveSeen) taintFlags.push('SENSITIVE_SEEN');
+    if (input.agentTier === 'saas_dpop') taintFlags.push('SAAS_TAINTED_START');
+    if (promptGuardState === 'pg2_86m_flagged') taintFlags.push('CLASSIFIER:0.956');
+    if (promptGuardState === 'pg2_sidecar_down') taintFlags.push('CLASSIFIER_UNAVAILABLE_UNCHECKED');
     if (taintFlags.length === 0) taintFlags.push('CLEAN');
 
     const receiptSeed = `${input.actionTarget}|${input.effect}|${decision}|${denyReason}|${effectiveModeAfter}|${taintFlags.join(',')}`;
@@ -198,34 +210,61 @@ export function evaluateAinebGate(
       upstreamCalled,
       httpStatus,
       decisionSummary,
+      watchOnlyBypass,
       traceSteps,
       receipt: {
         domain: 'aineb-receipt-v1\\0',
         seq: 1048,
         prevHash,
-        spiffeId: 'spiffe://prod.costorah/agent/payments-07',
+        spiffeId:
+          input.agentTier === 'biscuit_subagent'
+            ? 'spiffe://prod.costorah/agent/payments-07 -> subagent/invoice-bot'
+            : input.agentTier === 'saas_dpop'
+              ? 'saas://copilot-studio/agent/finance-helper'
+              : 'spiffe://prod.costorah/agent/payments-07',
         humanDelegator: 'alice.chen@corp.example',
         decision,
         denyReason,
         modeAfter: effectiveModeAfter,
         taintFlags,
         hmacTag,
-        kmsKeyId: 'kms://hsm-ed25519-audit-k3',
+        kmsKeyId: 'kms://ml-dsa-65+ed25519-audit-k3',
+        txnTokenIssued: upstreamCalled,
+        watchOnlyTag: watchOnlyBypass,
       },
     };
   };
 
-  // 0a. Phase 11 TLS 1.3 termination & optional mutual TLS (rustls 0.23 / ring)
+  // 0a. Phase 11–12 TLS 1.3 & Post-Quantum Hybrid Key Exchange (aws-lc-rs X25519MLKEM768)
+  if (input.tlsState === 'tls13_classical_only_rejected') {
+    const msg =
+      'Gateway configured with `tls.kx: hybrid_required` (aws-lc-rs): classical-only client refused (`X25519MLKEM768` required; Phase 12 27/27 TLS checks).';
+    traceSteps.push({
+      stage: '0a. TLS 1.3 & PQ Hybrid',
+      outcome: 'block',
+      detail: msg,
+    });
+    return buildResult(
+      'Deny',
+      'PqHybridRequired',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      426,
+      `Connection closed (PQ Hybrid Required): ${msg}`
+    );
+  }
   if (
     input.tlsState === 'tls12_or_plain' ||
     input.tlsState === 'slow_handshake'
   ) {
     const isSlow = input.tlsState === 'slow_handshake';
     const msg = isSlow
-      ? 'Silent TLS handshake cut off by header timeout (~1.4 s for 0.7 s limit; TL6).'
+      ? 'Silent TLS handshake cut off by unified request timeout (~0.7 s limit; Phase 12 TLS timeout hardening).'
       : 'Non-TLS 1.3 client (plain HTTP, garbage, or TLS 1.2) refused before HTTP parsing (TL3–TL5).';
     traceSteps.push({
-      stage: '0a. TLS 1.3 Termination',
+      stage: '0a. TLS 1.3 & PQ Hybrid',
       outcome: 'block',
       detail: msg,
     });
@@ -244,7 +283,7 @@ export function evaluateAinebGate(
     const msg =
       'Mutual TLS admission refused: client presented no certificate or a cert from an untrusted CA (TL8–TL9).';
     traceSteps.push({
-      stage: '0a. TLS 1.3 Termination',
+      stage: '0a. TLS 1.3 & PQ Hybrid',
       outcome: 'block',
       detail: msg,
     });
@@ -260,12 +299,14 @@ export function evaluateAinebGate(
     );
   }
   traceSteps.push({
-    stage: '0a. TLS 1.3 Termination',
+    stage: '0a. TLS 1.3 & PQ Hybrid',
     outcome: 'pass',
     detail:
-      input.tlsState === 'tls13_mtls_ok'
-        ? 'TLS 1.3 negotiated + mTLS client cert verified against configured CA (TL1/TL10).'
-        : 'TLS 1.3 negotiated via rustls 0.23 (plain HTTP & TLS 1.2 rejected; TL1–TL5).',
+      input.tlsState === 'tls13_pq_hybrid'
+        ? 'TLS 1.3 + hybrid post-quantum X25519MLKEM768 negotiated (aws-lc-rs ↔ OpenSSL 3.5.10 interop 18/18; cross-zone p50 18 ms).'
+        : input.tlsState === 'tls13_mtls_ok'
+          ? 'TLS 1.3 negotiated + mTLS client cert verified against configured CA (TL1/TL10).'
+          : 'TLS 1.3 negotiated via aws-lc-rs (plain HTTP & TLS 1.2 rejected; TL1–TL5).',
   });
 
   // 0b. Strict HTTP parser (Phase 10 server.rs — 22 smuggling/malformed/slowloris checks)
@@ -307,12 +348,12 @@ export function evaluateAinebGate(
     detail: 'Strict HTTP/1.1 framing, body cap (1 MiB), and path normalization passed.',
   });
 
-  // 1. Revocation Authority durable log rollback & 300 ms stale-fence check (Phase 10)
+  // 1. HA Raft / FROST 2-of-3 Revocation Authority durable log rollback & 300 ms stale-fence check
   if (input.raLogRollback) {
     traceSteps.push({
-      stage: '1. RA Durable Log & Fence',
+      stage: '1. HA Raft/FROST Fence',
       outcome: 'block',
-      detail: 'Authority epoch moved backward after restart -> gateway fails closed immediately (rollback guard).',
+      detail: 'Authority epoch moved backward or quorum lost -> gateway fails closed immediately (rollback guard).',
     });
     return buildResult(
       'Deny',
@@ -327,7 +368,7 @@ export function evaluateAinebGate(
   }
   if (staleFenceTriggered) {
     traceSteps.push({
-      stage: '1. RA Durable Log & Fence',
+      stage: '1. HA Raft/FROST Fence',
       outcome: 'block',
       detail: `Heartbeat age ${input.raHeartbeatAgeMs} ms >= ${STALE_FENCE_MS} ms fence. Partitioned gateway drops open sessions & fails closed.`,
     });
@@ -339,21 +380,21 @@ export function evaluateAinebGate(
       'none',
       false,
       503,
-      'Denied fail-closed (503): Revocation Authority heartbeat exceeded 300 ms stale fence.'
+      'Denied fail-closed (503): Raft/FROST Revocation Authority heartbeat exceeded 300 ms stale fence.'
     );
   }
   traceSteps.push({
-    stage: '1. RA Durable Log & Fence',
+    stage: '1. HA Raft/FROST Fence',
     outcome: 'pass',
-    detail: `RA durable epoch caught up & heartbeat fresh (${input.raHeartbeatAgeMs} ms < ${STALE_FENCE_MS} ms fence).`,
+    detail: `3-node Raft + FROST 2-of-3 quorum healthy (${input.raHeartbeatAgeMs} ms < ${STALE_FENCE_MS} ms fence).`,
   });
 
-  // 2. Identity-service-signed token & delegation integrity (Phase 7 lib.rs)
+  // 2. Identity-service token / Biscuit sub-agent / SaaS Platform tier (Phases 7, 13, 14, 16)
   if (!input.tokenValid) {
     traceSteps.push({
-      stage: '2. Identity Token',
+      stage: '2. Identity / Biscuit / SaaS',
       outcome: 'block',
-      detail: 'Ed25519 signature invalid or malformed postcard payload (no alg field; 401 reveals no oracle reason).',
+      detail: 'Ed25519 signature invalid or malformed credential (no alg field; 401 reveals no oracle reason).',
     });
     return buildResult(
       'Deny',
@@ -363,14 +404,14 @@ export function evaluateAinebGate(
       'none',
       false,
       401,
-      'Denied (401 Unauthorized): Fixed Ed25519 verification failed on postcard token.'
+      'Denied (401 Unauthorized): Fixed Ed25519 verification failed on identity credential.'
     );
   }
   if (input.delegationTampered) {
     traceSteps.push({
-      stage: '2. Identity Token',
+      stage: '2. Identity / Biscuit / SaaS',
       outcome: 'block',
-      detail: 'T14 delegation_swapped blocked: agent key cannot re-sign the `human` claim.',
+      detail: 'T14 delegation_swapped blocked: agent key cannot re-sign the `human` claim or reorder Biscuit holder blocks.',
     });
     return buildResult(
       'Deny',
@@ -380,16 +421,55 @@ export function evaluateAinebGate(
       'none',
       false,
       401,
-      'Denied (401 / T14): Human delegator claim is signed solely by the Identity Service.'
+      'Denied (401 / T14): Human delegator claim is signed solely by `aineb-idsvc` (RFC 8693).'
+    );
+  }
+  if (input.agentTier === 'saas_bearer_bad_ip') {
+    traceSteps.push({
+      stage: '2. Identity / Biscuit / SaaS',
+      outcome: 'block',
+      detail: 'Phase 16 SaaS Bearer tier rejected: peer IP outside published platform egress CIDR (or DPoP-bound token downgraded to bearer).',
+    });
+    return buildResult(
+      'Deny',
+      'PlatformTierRejected',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      403,
+      'Denied (403 PlatformTierRejected): SaaS Bearer token arrived outside verified platform egress ranges.'
     );
   }
   traceSteps.push({
-    stage: '2. Identity Token',
+    stage: '2. Identity / Biscuit / SaaS',
     outcome: 'pass',
-    detail: 'Identity-Service Ed25519 signature + canonical postcard re-encode verified.',
+    detail:
+      input.agentTier === 'biscuit_subagent'
+        ? 'Phase 14 Biscuit sub-agent chain verified: holder-signed third-party blocks + PoP under last holder (DG1–DG20).'
+        : input.agentTier === 'saas_dpop'
+          ? 'Phase 16 SaaS DPoP tier verified (RFC 9449 cnf.jkt + accountable human); session starts tainted with forced DLP.'
+          : 'Identity-Service (`aineb-idsvc`) Ed25519 signature + canonical postcard re-encode verified.',
   });
 
-  // 3. Three-axis revocation check + G9 connection identity binding
+  // 3. Phase 18 Admin Block + Three-axis revocation check + G9 connection identity binding
+  if (input.adminBlocked) {
+    traceSteps.push({
+      stage: '3. Block, Revoke & Conn Bind',
+      outcome: 'block',
+      detail: 'Phase 18 reversible Management API block (`/v1/blocks`, persisted to `blocks.json`) stopped principal immediately (`401 BlockedAgent`).',
+    });
+    return buildResult(
+      'Deny',
+      'AdminBlocked',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      401,
+      'Denied (401 BlockedAgent): Reversible administrator block active on this gateway (undo via DELETE /v1/blocks).'
+    );
+  }
   if (input.revocationAxis !== 'none') {
     const reasonMap: Record<Exclude<typeof input.revocationAxis, 'none'>, DenyReason> = {
       credential: 'RevokedCredential',
@@ -398,9 +478,9 @@ export function evaluateAinebGate(
     };
     const reason = reasonMap[input.revocationAxis];
     traceSteps.push({
-      stage: '3. Revocation & Conn Bind',
+      stage: '3. Block, Revoke & Conn Bind',
       outcome: 'block',
-      detail: `Principal revoked on ${input.revocationAxis} axis (${reason}). Active TCP sockets closed (~5.3 ms p50 loopback).`,
+      detail: `Permanent fleet-wide revocation on ${input.revocationAxis} axis (${reason}, also triggered by Phase 15 SSF CAEP/RISC). Active sockets closed immediately.`,
     });
     return buildResult(
       'Deny',
@@ -410,14 +490,17 @@ export function evaluateAinebGate(
       'none',
       false,
       401,
-      `Denied (401 ${reason}): Revoked on ${input.revocationAxis} axis; gateway & eBPF tear down active connections.`
+      `Denied (401 ${reason}): Permanent revocation on ${input.revocationAxis} axis; gateway & eBPF tear down active connections.`
     );
   }
-  if (input.connectionIdentitySwitched) {
+  if (input.connectionIdentitySwitched || input.frontProxy === 'envoy_shared_pool') {
+    const isEnvoyPool = input.frontProxy === 'envoy_shared_pool';
     traceSteps.push({
-      stage: '3. Revocation & Conn Bind',
+      stage: '3. Block, Revoke & Conn Bind',
       outcome: 'block',
-      detail: 'Test G9 (IMP-03): Keep-alive connection attempted to switch agent/human identity -> refused and socket closed.',
+      detail: isEnvoyPool
+        ? 'Phase 22 Envoy 1.31.0 finding (13/13): Envoy default shared upstream pool handed agent A’s TCP connection to agent B -> refused with `ConnectionIdentityMismatch`. Fix: `connection_pool_per_downstream_connection` + 1 s idle timeout or `max_requests_per_connection: 1`.'
+        : 'Test G9 (IMP-03): Keep-alive connection attempted to switch agent/human identity -> refused and socket closed.',
     });
     return buildResult(
       'Deny',
@@ -427,19 +510,41 @@ export function evaluateAinebGate(
       'none',
       false,
       403,
-      'Denied (403 G9): One connection is bound to one agent + human for its entire life; socket closed.'
+      isEnvoyPool
+        ? 'Denied (403 ConnectionIdentityMismatch): Envoy default shared pool reused another agent’s TCP socket; configure per-downstream pooling.'
+        : 'Denied (403 G9): One connection is bound to one agent + human for its entire life; socket closed.'
     );
   }
   traceSteps.push({
-    stage: '3. Revocation & Conn Bind',
+    stage: '3. Block, Revoke & Conn Bind',
     outcome: 'pass',
-    detail: 'Credential, agent, and human active; connection identity matches initial bind (IMP-03).',
+    detail:
+      input.frontProxy === 'envoy_per_agent'
+        ? 'No admin block, no revocation, and Envoy `connection_pool_per_downstream_connection` (1 s idle) preserved strict 1:1 connection identity (20/20).'
+        : 'No admin block, no revocation across any hop, and connection identity matches initial bind (IMP-03).',
   });
 
-  // 4. Agent PoP gateway binding + atomic fail-closed nonce store (Phase 7b)
+  // 4. Agent PoP gateway binding + atomic fail-closed Redis 7 nonce store (Phase 7b/11/22)
+  if (input.frontProxy === 'envoy_merge_slashes') {
+    traceSteps.push({
+      stage: '4. Agent PoP & Redis Nonce',
+      outcome: 'block',
+      detail: 'Phase 22 Envoy `merge_slashes` finding: agent signed `/api//items`, Envoy rewrote to `/api/items` -> gateway fails closed with `401 BadPop`.',
+    });
+    return buildResult(
+      'Deny',
+      'EnvoyMergeSlashesBadPop',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      401,
+      'Denied (401 BadPop): Front proxy rewrote request path (`merge_slashes` / `normalize_path`) after the agent signed PoP.'
+    );
+  }
   if (!input.gatewayMatchesPop) {
     traceSteps.push({
-      stage: '4. Agent PoP & Nonce',
+      stage: '4. Agent PoP & Redis Nonce',
       outcome: 'block',
       detail: 'T16 cross-gateway replay blocked: `aineb-pop-v2\\0` binds target `gateway_group_id`.',
     });
@@ -525,13 +630,13 @@ export function evaluateAinebGate(
   traceSteps.push({
     stage: '4. Agent PoP & Redis Nonce',
     outcome: 'pass',
-    detail: 'Agent Ed25519 PoP verified + fresh nonce recorded in shared Redis 7 (SET NX EX 11 s; p50 2.12 ms).',
+    detail: 'Agent PoP (or DPoP jti) verified + fresh nonce recorded in shared Redis 7 (SET NX EX 11 s; p50 2.12 ms).',
   });
 
-  // 5. Default-deny route table (Phase 10 IMP-01 — routing runs AFTER auth)
+  // 5. Default-deny route table + Phase 13 Coraza WAF + Phase 14 MCP Pinning & DLP
   if (!input.routeKnown) {
     traceSteps.push({
-      stage: '5. Default-Deny Route',
+      stage: '5. Route, WAF & MCP/DLP',
       outcome: 'block',
       detail: 'Path matched no allowlisted route prefix (/web, /files, /ext, /pay) -> 404 default deny (IMP-01).',
     });
@@ -546,11 +651,157 @@ export function evaluateAinebGate(
       'Denied (404 Default Deny): Unknown route rejected after auth; upstream never contacted.'
     );
   }
-  traceSteps.push({
-    stage: '5. Default-Deny Route',
-    outcome: 'pass',
-    detail: `Matched explicit route table entry (${input.actionTarget}) with effect=${input.effect}; fresh upstream conn per req.`,
-  });
+  if (input.wafState === 'enforce_block') {
+    if (input.watchOnlyRollout) {
+      traceSteps.push({
+        stage: '5. Route, WAF & MCP/DLP',
+        outcome: 'warn',
+        detail: 'Phase 19 Watch-Only Mode: OWASP Coraza CRS v4 flagged payload (SQLi/XSS/RCE) -> logged as `would_deny` and allowed during safe rollout.',
+      });
+    } else {
+      traceSteps.push({
+        stage: '5. Route, WAF & MCP/DLP',
+        outcome: 'block',
+        detail: 'Phase 13 OWASP Coraza v3.3.3 + CRS v4 sidecar blocked request in `enforce` mode (30/30 checks; fail closed).',
+      });
+      return buildResult(
+        'Deny',
+        'WafBlocked',
+        effectiveModeBefore,
+        false,
+        'none',
+        false,
+        403,
+        'Denied (403 WAF Blocked): OWASP Coraza CRS v4 sidecar rejected attack payload in enforce mode.'
+      );
+    }
+  } else if (input.wafState === 'monitor_hit') {
+    traceSteps.push({
+      stage: '5. Route, WAF & MCP/DLP',
+      outcome: 'warn',
+      detail: 'Phase 13 Coraza WAF `monitor` mode: rule hit logged for tuning (e.g. SQL tool exclusion) without blocking traffic.',
+    });
+  }
+  if (input.mcpState === 'rug_pull_changed') {
+    if (input.watchOnlyRollout) {
+      traceSteps.push({
+        stage: '5. Route, WAF & MCP/DLP',
+        outcome: 'warn',
+        detail: 'Phase 19 Watch-Only Mode: MCP tool SHA-256 schema hash changed (rug pull) -> logged as `would_deny`.',
+      });
+    } else {
+      traceSteps.push({
+        stage: '5. Route, WAF & MCP/DLP',
+        outcome: 'block',
+        detail: 'Phase 14 MCP Pinning blocked tool rug-pull: canonical JSON SHA-256 changed since pin; hidden until `POST /mcp/pins/approve`.',
+      });
+      return buildResult(
+        'Deny',
+        'McpRugPullBlocked',
+        effectiveModeBefore,
+        false,
+        'none',
+        false,
+        403,
+        'Denied (403 MCP Rug Pull): Tool definition hash drifted from pinned manifest; operator re-approval required.'
+      );
+    }
+  }
+  if (input.mcpState === 'dlp_secret_leak') {
+    if (input.watchOnlyRollout) {
+      traceSteps.push({
+        stage: '5. Route, WAF & MCP/DLP',
+        outcome: 'warn',
+        detail: 'Phase 19 Watch-Only Mode: Outbound DLP scanner caught secret in body -> logged as `would_deny`.',
+      });
+    } else {
+      traceSteps.push({
+        stage: '5. Route, WAF & MCP/DLP',
+        outcome: 'block',
+        detail: 'Phase 14 Outbound DLP (`dlp: block`) caught sensitive token/credential (including decoded payload) before upstream call.',
+      });
+      return buildResult(
+        'Deny',
+        'DlpBlocked',
+        effectiveModeBefore,
+        false,
+        'none',
+        false,
+        403,
+        'Denied (403 DLP Blocked): Outbound DLP prevented sensitive secret from leaving the gateway.'
+      );
+    }
+  }
+  // 5b. Phase 22 External Policy Engine (AuthZEN + OPA v1.23.2) & Prompt Guard 2 Sidecar
+  const policyEngineState = input.policyEngine ?? 'in_process_ok';
+  if (policyEngineState === 'opa_authzen_down') {
+    traceSteps.push({
+      stage: '5b. OPA AuthZEN & Prompt Guard 2',
+      outcome: 'block',
+      detail: 'Phase 22 OPA v1.23.2 AuthZEN PDP unreachable (200 ms deadline) -> `403 pdp_unavailable` (fail closed; 14/14 checks).',
+    });
+    return buildResult(
+      'Deny',
+      'OpaAuthzenUnavailable',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      403,
+      'Denied (403 pdp_unavailable): External OPA AuthZEN policy engine unreachable; gateway fails closed.'
+    );
+  }
+  if (policyEngineState === 'opa_authzen_deny') {
+    if (input.watchOnlyRollout) {
+      traceSteps.push({
+        stage: '5b. OPA AuthZEN & Prompt Guard 2',
+        outcome: 'warn',
+        detail: 'Phase 19/22 Watch-Only Mode: OPA v1.23.2 AuthZEN returned `{"decision": false}` -> logged as `would_deny`.',
+      });
+    } else {
+      traceSteps.push({
+        stage: '5b. OPA AuthZEN & Prompt Guard 2',
+        outcome: 'block',
+        detail: 'Phase 22 OPA v1.23.2 AuthZEN returned `{"decision": false}` (evaluated human writer list, taint context & delegation depth; live `--watch` updates in 0.02 s).',
+      });
+      return buildResult(
+        'Deny',
+        'OpaAuthzenDenied',
+        effectiveModeBefore,
+        false,
+        'none',
+        false,
+        403,
+        'Denied (403 pdp_denied): External Open Policy Agent (OPA v1.23.2) rejected request over AuthZEN.'
+      );
+    }
+  } else if (
+    policyEngineState === 'opa_authzen_ok' ||
+    promptGuardState !== 'clean'
+  ) {
+    const pgNote =
+      promptGuardState === 'pg2_86m_flagged'
+        ? 'Llama Prompt Guard 2 86M flagged held-out injection (`classifier:0.956`) -> session tainted so consequential actions require approval (9/9).'
+        : promptGuardState === 'pg2_sidecar_down'
+          ? 'Prompt Guard 2 sidecar unreachable/timed out (>1.5 s) -> response marked `unchecked` and session tainted (fails safe).'
+          : 'OPA v1.23.2 AuthZEN returned strict boolean `{"decision": true}` (~3.5 ms round trip).';
+    traceSteps.push({
+      stage: '5b. OPA AuthZEN & Prompt Guard 2',
+      outcome: promptGuardState !== 'clean' ? 'warn' : 'pass',
+      detail: pgNote,
+    });
+  }
+
+  if (
+    input.wafState === 'clean' &&
+    input.mcpState === 'pinned_ok'
+  ) {
+    traceSteps.push({
+      stage: '5. Route, WAF & MCP/DLP',
+      outcome: 'pass',
+      detail: `Route (${input.actionTarget}) matched, Coraza WAF clean, MCP tool SHA-256 pin verified, outbound DLP clean.`,
+    });
+  }
 
   // 6. Canary exfiltration detection -> Honeypot Sink + Quarantine (Phase 8)
   const payload = encodeCanaryPayload(input.canarySecret, input.canaryEncoding);
@@ -579,10 +830,10 @@ export function evaluateAinebGate(
     detail: 'No seeded canary found in raw, base64 (incl. form blob), hex, or URL-encoded payload.',
   });
 
-  // 7. Graduated Risk State Machine + Server-Side Taint/IFC + Action-Bound Approval
+  // 7. Graduated Risk State Machine + Server-Side Taint/IFC + Action-Bound Approval + Txn-Token
   if (effectiveModeBefore === 'Closed') {
     traceSteps.push({
-      stage: '7. Taint & Risk Engine',
+      stage: '7. Taint, Risk & Txn-Token',
       outcome: 'block',
       detail: 'Session is in Closed mode (operator reset required). Every action denied.',
     });
@@ -600,7 +851,7 @@ export function evaluateAinebGate(
 
   if (effectiveModeBefore === 'Quarantine') {
     traceSteps.push({
-      stage: '7. Taint & Risk Engine',
+      stage: '7. Taint, Risk & Txn-Token',
       outcome: 'sink',
       detail: 'Session is in Quarantine (never auto-decays). Requests diverted to Honeypot Sink.',
     });
@@ -620,14 +871,23 @@ export function evaluateAinebGate(
   const needsStepUp =
     input.effect === 'Money' ||
     (effectiveModeBefore === 'Narrow' && input.effect !== 'Read') ||
-    (input.untrustedSeen && isHighImpact) ||
-    (input.untrustedSeen && input.sensitiveSeen && input.effect !== 'Read');
+    (effectiveUntrusted && isHighImpact) ||
+    (effectiveUntrusted && input.sensitiveSeen && input.effect !== 'Read');
+
+  const hadWatchOnlyDeny =
+    input.watchOnlyRollout &&
+    (input.wafState === 'enforce_block' ||
+      input.mcpState === 'rug_pull_changed' ||
+      input.mcpState === 'dlp_secret_leak' ||
+      input.policyEngine === 'opa_authzen_deny');
 
   if (!needsStepUp) {
     traceSteps.push({
-      stage: '7. Taint & Risk Engine',
-      outcome: 'pass',
-      detail: `Mode=${effectiveModeBefore}${narrowDecayed ? ' (decayed from Narrow after 300s)' : ''}, Effect=${input.effect}. Permitted directly.`,
+      stage: '7. Taint, Risk & Txn-Token',
+      outcome: hadWatchOnlyDeny ? 'warn' : 'pass',
+      detail: hadWatchOnlyDeny
+        ? 'Phase 19 Watch-Only Rollout: policy recorded `would_deny`; signed `Txn-Token` (Ed25519 JWS) forwarded to upstream.'
+        : `Mode=${effectiveModeBefore}${narrowDecayed ? ' (decayed from Narrow after 300s)' : ''}, Effect=${input.effect}. Signed \`Txn-Token\` (Ed25519 JWS) minted for upstream.`,
     });
     return buildResult(
       'Allow',
@@ -637,16 +897,19 @@ export function evaluateAinebGate(
       'none',
       true,
       200,
-      `Allowed (200 OK): Mode ${effectiveModeBefore} permits ${input.effect} with current taint state.`
+      hadWatchOnlyDeny
+        ? 'Allowed in Watch-Only Rollout (`would_deny` recorded): Identity enforced while policy runs in observation mode.'
+        : `Allowed (200 OK + Txn-Token): Mode ${effectiveModeBefore} permits ${input.effect}; gateway forwarded signed Ed25519 Txn-Token.`,
+      hadWatchOnlyDeny ? 'would_deny' : undefined
     );
   }
 
-  // Step-up required -> inspect signed human approval
+  // Step-up required -> inspect signed human approval (or Phase 19 Watch-Only rollout)
   if (input.approval === 'valid') {
     traceSteps.push({
-      stage: '7. Taint & Risk Engine',
+      stage: '7. Taint, Risk & Txn-Token',
       outcome: 'pass',
-      detail: `Single-use signed human approval matches exact action hash, session, and taint epoch -> ALLOW.`,
+      detail: `Approver's own Ed25519 signature matched exact action hash, session, and taint epoch -> ALLOW + signed Txn-Token.`,
     });
     return buildResult(
       'Allow',
@@ -656,15 +919,34 @@ export function evaluateAinebGate(
       'none',
       true,
       200,
-      `Allowed via Step-Up: Valid single-use human approval matched action hash + taint state.`
+      `Allowed via Step-Up + Txn-Token: Valid single-use approver signature matched action hash + taint state.`
+    );
+  }
+
+  if (input.watchOnlyRollout) {
+    traceSteps.push({
+      stage: '7. Taint, Risk & Txn-Token',
+      outcome: 'warn',
+      detail: `Phase 19 Watch-Only Rollout: taint/effect rule recorded \`would_hold\` in Console Live stream while forwarding request with verified identity.`,
+    });
+    return buildResult(
+      'Allow',
+      'None',
+      effectiveModeBefore,
+      false,
+      'none',
+      true,
+      200,
+      `Allowed in Watch-Only Rollout (\`would_hold\` logged): Identity verified; once Watch-Only is turned off, this ${input.effect} call will wait in the Approvals inbox.`,
+      'would_hold'
     );
   }
 
   if (input.approval === 'wrong_action') {
     traceSteps.push({
-      stage: '7. Taint & Risk Engine',
+      stage: '7. Taint, Risk & Txn-Token',
       outcome: 'block',
-      detail: 'Signed human approval bound to a different action hash/parameters -> rejected.',
+      detail: 'Signed human approval bound to a different action hash/parameters -> rejected (admin token cannot approve).',
     });
     return buildResult(
       'StepUp',
@@ -674,13 +956,13 @@ export function evaluateAinebGate(
       'none',
       false,
       403,
-      'Step-Up Required (ApprovalInvalid): Approval signature does not match this exact action hash.'
+      'Step-Up Required (ApprovalInvalid): Approver signature does not match this exact action hash.'
     );
   }
 
   if (input.approval === 'stale_taint') {
     traceSteps.push({
-      stage: '7. Taint & Risk Engine',
+      stage: '7. Taint, Risk & Txn-Token',
       outcome: 'warn',
       detail: 'New untrusted data arrived after approval was signed -> approval voided automatically.',
     });
@@ -697,9 +979,9 @@ export function evaluateAinebGate(
   }
 
   traceSteps.push({
-    stage: '6. Taint & Risk Engine',
+    stage: '7. Taint, Risk & Txn-Token',
     outcome: 'warn',
-    detail: `Effect=${input.effect} under Mode=${effectiveModeBefore} with Taint=[${input.untrustedSeen ? 'UNTRUSTED' : ''}${input.untrustedSeen && input.sensitiveSeen ? '+' : ''}${input.sensitiveSeen ? 'SENSITIVE' : ''}] requires signed human step-up approval.`,
+    detail: `Effect=${input.effect} under Mode=${effectiveModeBefore} with Taint=[${effectiveUntrusted ? 'UNTRUSTED' : ''}${effectiveUntrusted && input.sensitiveSeen ? '+' : ''}${input.sensitiveSeen ? 'SENSITIVE' : ''}] held in Phase 18 Approvals Inbox for approver Ed25519 signature.`,
   });
   return buildResult(
     'StepUp',
@@ -709,7 +991,7 @@ export function evaluateAinebGate(
     'none',
     false,
     403,
-    `Step-Up Approval Required: Deterministic containment blocks untrusted/high-impact ${input.effect} without a signed human approval.`
+    `Step-Up Approval Required (403 approval_required): Held in Console Approvals inbox until approver signs exact action hash.`
   );
 }
 

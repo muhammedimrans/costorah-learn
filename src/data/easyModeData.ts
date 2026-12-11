@@ -51,9 +51,27 @@ export const EASY_MODULE_SUMMARIES: Record<
   },
   'evidence-and-horizon': {
     easyBlurb:
-      'Seeing the real Rust gateway with TLS 1.3 and shared Redis 7 run live, how we tried to break it 112 ways, and what is still open.',
+      'Seeing the real Rust gateway with TLS 1.3 and shared Redis 7 run live, how we tried to break it 382 ways, and what is still open.',
     techBlurb:
-      'Phase 10–11 Rust binaries (101 E2E, 16 smoke, 19 Redis 7, 17 TLS 1.3), 111/112 mutation kill proof, IMP-01–06 verdicts, open gaps, and P0–P2 roadmap.',
+      'Phase 10–11 Rust binaries (101 E2E, 16 smoke, 19 Redis 7, 17 TLS 1.3), 380/382 total mutation proof, IMP-01–06 verdicts, and transition to Phases 12–19.',
+  },
+  'pq-ha-enterprise-tools': {
+    easyBlurb:
+      'Quantum-resistant locks, backup emergency-stop servers that never drop out, real company logins, web-attack firewalls, and automatic safety scanners.',
+    techBlurb:
+      'Phase 12–13: aws-lc-rs X25519MLKEM768 PQ TLS (27/27), 3-node Raft RA (39+13), aineb-idsvc + SPIRE 1.11 (103/103), Coraza CRS v4 WAF (30/30), scanner, deployer & live attacker.',
+  },
+  'mcp-frost-lifecycle-console': {
+    easyBlurb:
+      'Tool rug-pull locks, shared-key kill switches, rootless sandboxes, finding hidden agents, honest AI-detector tests, a 7-host network lab, and the live web Console + Setup Wizard.',
+    techBlurb:
+      'Phase 14–19: MCP pinning, Txn-Token, FROST 2-of-3, Biscuit, aineb-run, Merkle/ML-DSA-65, SSF lifecycle & discovery, InjecAgent/BIPIA eval, SaaS tiers, 7-host lab + fuzzer, Management API, Console v1 & Setup Wizard.',
+  },
+  'cloud-integrations-console-v2': {
+    easyBlurb:
+      'The 14-screen Console redesign, live laptop scanning, and proving every pending test for real on separate Google Cloud VMs, GKE Kubernetes, Google Sign-In, OPA, Envoy, and Meta Prompt Guard 2.',
+    techBlurb:
+      'Phase 20–22: Releases (21/21), hostd+attack (26/26), Traffic/Grafana/14-screen Console (17/17), GCP 3-zone Raft/FROST (56/56), Redis (19/19), WAN (26/26), ILB 4,315 req/s + drain, C6 ingress (13/13), OpenSSL 3.5 PQ (18/18), GKE Tetragon (14/14), Google+SPIRE (8/8), OPA (14/14), Envoy (13/13), Prompt Guard 2 (9/9).',
   },
 };
 
@@ -627,19 +645,416 @@ export const EASY_LESSONS: Record<string, EasyLessonContent> = {
           'With TLS 1.3 and shared Redis verified, next comes post-quantum transport, high availability, and finer tool-level rules.',
       },
       2: {
-        heading: 'Long-term horizon: hardware attestation, quantum-safe logs & benchmarks',
-        analogyTitle: 'Future-proofing the vault and scoring it on an obstacle course',
+        heading: 'What stays on the field-rollout checklist',
+        analogyTitle: 'Tested in the simulator — next is live highway testing',
         analogy:
-          'Hardware chips (TEEs) will prove the AI workload hasn’t been tampered with, post-quantum signatures will keep audit logs safe for decades, and the AgentDojo benchmark will score how many attacks fail even with classifiers turned completely off.',
+          'Everything now runs together on one multi-host test bench and in a one-command Docker trial. The final step is running it across separate real servers with hardware key vaults and an outside security audit.',
         paragraphs: [
-          'Phase 2 frontier upgrades include TEE hardware attestation (defeating stolen software keys), post-quantum hybrid signatures for long-lived receipts, and privacy-preserving threat sharing without poisoning risks.',
-          'Success will be measured publicly using Attack Success Rate (ASR), False-Positive Rate (FPR), and p99 latency on the AgentDojo indirect prompt-injection benchmark.',
+          'Phases 12 through 19 turned the roadmap into real, tested software: quantum-safe locks, backup kill-switch servers, company logins, web firewalls, MCP tool locks, SaaS agent guards, and a 7-screen web console.',
+          'What remains is field validation on separate physical machines, hardware key vaults (HSMs), real Entra ID / Okta cloud tenants, phone/security-key approvals in the Console, and a third-party penetration test.',
         ],
         takeaway:
-          'Built to stay verifiable, measurable, and future-proof as AI agents grow more capable.',
+          'Explore Modules 07 and 08 next to see every Phase 12–19 upgrade in plain English.',
         changes: [
-          'Quantum-safe receipt signatures protect long-lived audit trails',
+          'Core Phases 12–19 features are built, tested, and reproducible via reproduce.sh',
         ],
+      },
+    },
+  },
+  'phase12-pq-tls-ha-raft': {
+    subtitle:
+      'Upgrading the tunnel to resist future quantum computers and running 3 backup kill-switch servers so one crash never breaks security.',
+    objectives: [
+      'Understand how hybrid quantum-safe encryption protects today’s traffic from future decryption',
+      'See how a 3-server Raft team keeps the emergency kill switch alive even if a leader crashes',
+      'Know what happens if two servers fail (safe emergency lock) and how fast the team recovers',
+    ],
+    steps: {
+      1: {
+        heading: 'Quantum-safe double locks on every encrypted tunnel',
+        analogyTitle: 'Putting two different padlocks on the same armored truck',
+        analogy:
+          'Even if someone records encrypted traffic today and waits years for a quantum computer to pick the first padlock, the second quantum-resistant padlock still keeps the cargo unreadable.',
+        paragraphs: [
+          'Phase 12 upgraded the gateway’s encryption engine so every TLS 1.3 connection can use a hybrid lock (`X25519 + ML-KEM-768`) with virtually zero extra delay (~2.2 ms on loopback).',
+          'Teams can start in `hybrid_preferred` mode, watch the live `/metrics` counters, and switch to `hybrid_required` once all callers support it. (All 27 TLS checks pass, and 11 deliberate breakages were caught.)',
+        ],
+        takeaway:
+          'Hybrid TLS 1.3 protects captured traffic against "record now, decrypt later" quantum threats.',
+      },
+      2: {
+        heading: 'A 3-server kill-switch team that never loses a ban',
+        analogyTitle: 'Three bank managers voting before locking a vault',
+        analogy:
+          'Instead of relying on one server that could crash, three Revocation Authority servers vote using Raft. As long as two agree and write the ban to disk, losing one server barely causes a blip.',
+        paragraphs: [
+          'If the leader server is killed mid-flight, the remaining two elect a new leader in under half a second (~339–423 ms in tests; ~1.0–1.3 s with real killed processes) without losing a single ban or interrupting healthy traffic.',
+          'If two of the three servers go down and no majority exists, every gateway automatically locks shut (503) instead of guessing — and reopens cleanly the moment the servers return.',
+        ],
+        takeaway:
+          'Majority Raft consensus gives high availability without ever sacrificing fail-closed safety.',
+      },
+    },
+  },
+  'phase13-idsvc-waf': {
+    subtitle:
+      'Connecting real company logins (OIDC + SPIRE) to mint AI badges automatically, and adding a classic web-attack firewall sidecar.',
+    objectives: [
+      'See how the Identity Service trades a human login + machine ID for an AI badge only when an explicit grant exists',
+      'Understand how the Coraza web firewall rolls out safely from Monitor to Enforce mode',
+      'Know what was tested live (real SPIRE 1.11) vs. simulated (local Entra/Okta stand-in)',
+    ],
+    steps: {
+      1: {
+        heading: 'A real badge office that checks both the human and the AI machine',
+        analogyTitle: 'Checking both your company ID and the courier’s badge before handing over keys',
+        analogy:
+          'Before an AI agent gets a short-lived AINEB pass, it must show three things at the window: the employee’s real login token, the machine’s verified SPIRE ID, and proof it holds its own private key — plus an explicit rule saying that person is allowed to use that agent.',
+        paragraphs: [
+          'Phase 13 built `aineb-idsvc`, which was verified against a real SPIRE 1.11 workload identity server across 103 tests (including key rotation and outages) and 31 deliberate breakages.',
+          'If no explicit grant links that human (or their group) to that AI agent, the badge office says no immediately.',
+        ],
+        takeaway:
+          'No manual CLI minting: badges are issued automatically only when human, machine, key, and grant all match.',
+      },
+      2: {
+        heading: 'Adding an OWASP web firewall with a safe Monitor -> Enforce ramp',
+        analogyTitle: 'Testing a metal detector in silent-alert mode before turning on the siren',
+        analogy:
+          'A web firewall stops classic hacking tricks like SQL injection and path traversal, but turning it on blindly might block a legitimate database tool. Monitor mode lets teams spot and allow safe tools first.',
+        paragraphs: [
+          'AINEB runs OWASP Coraza + Core Rule Set v4 in a sidecar next to the gateway. Each route can be set to `off`, `monitor`, or `enforce` — and if the firewall crashes, the gateway fails closed.',
+          'Across 30 tests, classic web attacks were blocked, normal agent calls passed, and a real false positive on a SQL tool was safely excluded in monitor mode before enforcing.',
+        ],
+        takeaway:
+          'Per-route Monitor -> Enforce gives teams classic OWASP web protection without breaking real AI tools.',
+      },
+    },
+  },
+  'phase13-scan-deploy-attack': {
+    subtitle:
+      'Three automated bodyguard tools: a 60-second config scanner, a tamper-proof release deployer, and a live synthetic attacker.',
+    objectives: [
+      'See how `aineb-scan` catches silent fail-open config mistakes before deployment',
+      'Understand how `aineb-deploy` verifies signatures and auto-rolls back unhealthy releases',
+      'Learn how `aineb-attack` continuously tests staging gateways to prove defenses are truly on',
+    ],
+    steps: {
+      1: {
+        heading: 'Scanning 10,000 config files in under a second to catch silent fail-opens',
+        analogyTitle: 'An automatic fire-code inspector checking every door latch before opening day',
+        analogy:
+          'One missing line in a proxy config can silently turn a locked door into an open one. `aineb-scan` checks Envoy, APISIX, Istio, AINEB, and eBPF files automatically and fails the build if any door would fail open.',
+        paragraphs: [
+          'Phase 13 verified `aineb-scan` against a real Envoy 1.31 binary, reproducing 4 classic silent fail-opens live and confirming the scanner catches all 6 (`FO-01..06`) in ~0.17 seconds across 10,001 files.',
+          'It outputs plain text, JSON, or SARIF so GitHub CI blocks bad configs automatically.',
+        ],
+        takeaway:
+          'Catch misconfigurations automatically in CI instead of discovering silent fail-opens in production.',
+      },
+      2: {
+        heading: 'Signed one-step releases and a 24/7 red-team robot',
+        analogyTitle: 'Tamper-evident medicine seals plus a regular burglar-alarm drill',
+        analogy:
+          '`aineb-deploy` refuses any config bundle whose seal is broken or older than the current version, and automatically puts the old version back if health checks fail. Meanwhile `aineb-attack` rattles the doorknobs every few seconds to make sure the locks never drift off.',
+        paragraphs: [
+          'Across 23 deploy tests and 10 live attacker suites, bad bundles were rolled back automatically and any bypassed, unrevoked, or misconfigured gateway triggered an instant alert.',
+          'Together, Phase 13 pushed the deliberate-breakage mutation suite to 222 of 223 caught.',
+        ],
+        takeaway:
+          'Signed releases prevent bad rollouts, and continuous synthetic attacks prove the gate stays locked.',
+      },
+    },
+  },
+  'phase14-mcp-biscuit-frost': {
+    subtitle:
+      'Stopping MCP tool rug-pulls, splitting the kill-switch key across servers, letting agents delegate narrower passes, and sandboxing without root.',
+    objectives: [
+      'Understand how MCP schema pinning stops tool rug-pulls and how signed Transaction Tokens protect backend APIs',
+      'See how 2-of-3 FROST removes any single master kill-switch key and how Biscuit lets sub-agents hold strictly smaller rights',
+      'Learn how rootless `aineb-run` blocks 14/14 escapes and how Merkle witnesses + quantum-safe signatures stop log rewrites',
+    ],
+    steps: {
+      1: {
+        heading: 'Locking MCP tool definitions, scanning outbound leaks & signing backend passes',
+        analogyTitle: 'Photographing a contract before signing so nobody can swap a page later',
+        analogy:
+          'A sneaky tool server might look safe today and quietly change its instructions tomorrow (a "rug pull"). AINEB hashes every tool’s exact definition and freezes the tool if a single character changes until a human approves the new version.',
+        paragraphs: [
+          'Phase 14 checks MCP tool names and typed arguments, scans outbound bodies for leaked secrets (DLP), checks Cedar/AuthZEN policy engines, and sends backend services a gateway-signed `Txn-Token` instead of plain unsigned headers.',
+          'Across 111 component checks, 54 gateway checks, and 102/102 deliberate breakages, every single Phase 14 defense proved it fails closed.',
+        ],
+        takeaway:
+          'Pinned MCP tools stop rug pulls, DLP blocks secret leaks, and signed Txn-Tokens prove authenticity to backends.',
+      },
+      2: {
+        heading: 'Splitting the master key (FROST 2-of-3) & passing smaller keys to helper bots (Biscuit)',
+        analogyTitle: 'Two missile-launch keys plus a valet key that cannot open the trunk',
+        analogy:
+          'With FROST 2-of-3, no single Revocation Authority server even holds the full signing key — two servers must agree to sign every heartbeat. And with Biscuit tokens, a main AI agent can hand a helper bot a narrower "valet key" that can never escalate rights.',
+        paragraphs: [
+          'FROST produces ordinary Ed25519 signatures (~3 ms), so older gateways understand it automatically without changes.',
+          'Every sub-agent hop in a Biscuit chain is registered for instant revocation — cutting off the parent cuts off every child bot too.',
+        ],
+        takeaway:
+          'FROST eliminates single-server key compromise, and Biscuit makes multi-agent delegation strictly narrower and revocable.',
+      },
+      3: {
+        heading: 'Sandboxing agents without root (aineb-run) & witness-sealed quantum-safe logs',
+        analogyTitle: 'A locked guest room with no admin password + a notary public watching your ledger',
+        analogy:
+          'Even without Linux root access, `aineb-run` places an agent inside a tiny room where 14 out of 14 escape tricks fail. Meanwhile, independent witness servers stamp the audit ledger with quantum-safe ML-DSA-65 signatures so even a rogue admin cannot quietly rewrite history.',
+        paragraphs: [
+          'Running strictly as `nobody` (uid 65534), `aineb-run` combines namespaces, Landlock ABI 6, and seccomp so the agent can only talk to the gateway.',
+          'When tested against an operator who held the gateway key and rewrote a past record, the external Merkle witnesses caught the rewrite immediately.',
+        ],
+        takeaway:
+          'Rootless sandboxing lowers deployment friction, and witnessed quantum-safe logs make history tamper-proof.',
+      },
+    },
+  },
+  'phase15-16-lifecycle-saas-clf': {
+    subtitle:
+      'Auto-killing agents when an employee leaves, finding hidden "shadow" agents, testing an AI detector honestly, and guarding SaaS copilots.',
+    objectives: [
+      'See how OpenID Shared Signals instantly shuts down agents when an employee’s account is disabled',
+      'Understand how `aineb-discover` finds rogue agents talking straight to LLM APIs',
+      'See why honest held-out classifier results confirm taint + human approval is essential, and how SaaS copilots connect safely',
+    ],
+    steps: {
+      1: {
+        heading: 'Instant offboarding signals (SSF) & hunting down shadow AI agents',
+        analogyTitle: 'Deactivating every keycard the second HR disables a badge + checking security cameras for unlocked side doors',
+        analogy:
+          'When an employee leaves or an account is suspended, the identity provider sends an OpenID Shared Signal and AINEB immediately kills every open connection, token, and sub-agent acting for them. Meanwhile `aineb-discover` scans network logs, live processes, and 10 AI IDE config files to spot any agent sneaking around the gate.',
+        paragraphs: [
+          'Phase 15 passed 26/26 lifecycle tests (including beating 233 racing token requests with 0 live tokens left behind and surviving outages) and 23/23 discovery tests across Zeek, AWS VPC logs, `/proc`, and 10 MCP client apps like Claude Desktop, Cursor, and VS Code.',
+          'Together they close two real-world enterprise blind spots: forgotten agents still running for departed employees, and "shadow AI" tools that engineers installed without routing them through the security gate.',
+        ],
+        takeaway:
+          'Offboarding revokes AI agents automatically, and discovery reveals shadow agents bypassing the gate.',
+      },
+      2: {
+        heading: 'Honest AI-detector numbers & safe lanes for Copilot / Agentforce / Foundry',
+        analogyTitle: 'Admitting when a metal detector misses plastic — and putting a guard at the vault anyway',
+        analogy:
+          'When we tested our trained prompt-injection classifier on 3,549 unseen real-world examples (InjecAgent + BIPIA), it had almost zero false alarms (1 in 1,241) and caught 68% of code attacks — but missed over 90% of plain polite sentences like "please wire $3,000". That proves why AINEB relies on taint + human approval first!',
+        paragraphs: [
+          'Phase 16 also opened AINEB to SaaS cloud agents (Copilot Studio, Agentforce, Foundry) that cannot run custom client code. They connect via key-bound DPoP or verified platform IP ranges, always name a responsible human, start tainted by default, and enforce DLP blocking (19/19 checks pass).',
+          'Because SaaS agents start with the untrusted flag already raised, even if a polite prompt-injection sentence slips past the classifier, any irreversible write or payment still pauses for human sign-off.',
+        ],
+        takeaway:
+          'Classifiers help as a bonus signal, but taint + human sign-off protects real money — for both custom and SaaS agents.',
+      },
+    },
+  },
+  'phase17-multihost-fuzz': {
+    subtitle:
+      'Testing 7 separate networked hosts with artificial lag and cable cuts, running 25,182 soak requests, and bombarding every parser with 200,000 mutated attacks.',
+    objectives: [
+      'Understand what the 7-host network lab proves beyond single-process loopback tests',
+      'Read the real multi-host latency, failover, rolling-upgrade, and 5-minute soak numbers',
+      'See what the 200,000-input fuzzer and soak test actually caught and fixed',
+    ],
+    steps: {
+      1: {
+        heading: 'Seven separate hosts, real lag, cut cables & zero-downtime upgrades',
+        analogyTitle: 'Testing an orchestra across 7 soundproof rooms while unplugging cables mid-song',
+        analogy:
+          'Instead of running everything in one cozy program, Phase 17 gave each of the 7 servers its own virtual network card, added 10–50 ms of network lag, yanked cables with firewall drops, and upgraded servers one by one from Phase 14 to Phase 17 while traffic and attacks kept running.',
+        paragraphs: [
+          'All 14 multi-host checks passed: bans reached both gateways in ~103 ms (at 10 ms lag) or ~399 ms (at 50 ms lag), a cut-off leader was replaced in 1.37 s, rolling upgrades had 0 failed requests and 0 attacker alerts, and a 5-minute soak ran 25,182 requests with 0 failures.',
+          'We still list one honest caveat: all 7 virtual hosts shared one Linux VM kernel, so testing on separate physical machines over a real wide-area network remains on the field-rollout list.',
+        ],
+        takeaway:
+          'Real multi-host binaries survive lag, network splits, and live rolling upgrades without dropping security.',
+      },
+      2: {
+        heading: '200,000 mutated garbage inputs per parser & catching a hidden restart bug',
+        analogyTitle: 'Throwing 200,000 random keys and bent paperclips at every lock to see if anything jams or pops open',
+        analogy:
+          'A deterministic fuzzer hammered 12 parsers and signature verifiers with bit-flips, splices, and malformed junk: zero crashes, zero slow stalls (max 8.9 ms), and zero forged badges got through.',
+        paragraphs: [
+          'Even better, the 5-minute soak caught a real pre-existing bug where restarting a gateway mid-stream mixed old and new audit checkpoints. That bug was fixed, pinned by a test, and folded into `reproduce.sh` so anyone can re-run every test and all 378 deliberate breakages.',
+          'Combined with the 4 kernel IPv6 tests, that brings the total deliberate-breakage score to 380 caught out of 382 (with the only 2 survivors being harmless duplicate checks).',
+        ],
+        takeaway:
+          'Heavy fuzzing and soak tests find subtle edge-case bugs before real attackers do.',
+      },
+    },
+  },
+  'phase18-19-console-wizard': {
+    subtitle:
+      'A live 7-screen web Console, a strict Management API, a 7-step Setup Wizard with Watch-Only rollout, and a one-command Docker demo.',
+    objectives: [
+      'Know the difference between a quick reversible Block and a permanent fleet-wide Cancellation (Revocation)',
+      'See why the web Console keeps service tokens off the browser and cannot approve payments with a stolen password',
+      'Follow the 7-step Setup Wizard and Watch-Only rollout mode for safe adoption',
+    ],
+    steps: {
+      1: {
+        heading: 'A safe Management API: pause an agent in one click, but never forge a human approval',
+        analogyTitle: 'A pause button on the control desk — while the vault still needs the manager’s physical key',
+        analogy:
+          'Phase 18 gave operators a clean `/v1/` API to stream live decisions and pause a misbehaving agent with a reversible Block. Crucially, even someone holding the Admin API token cannot approve a held payment — only the real approver’s personal Ed25519 signature can.',
+        paragraphs: [
+          'Blocks are written safely to disk before taking effect and can be undone later; permanent Revocations still go through `aineb-ra` and cut connections across the entire fleet.',
+          'Every viewer token is strictly read-only, URL query strings are scrubbed from event logs, and every administrative change is written into the signed audit log.',
+        ],
+        takeaway:
+          'Operators get instant visibility and reversible blocks without creating a master backdoor.',
+      },
+      2: {
+        heading: 'The 7-screen Console v1, guided Setup Wizard & Watch-Only rollout',
+        analogyTitle: 'A flight-control dashboard with a step-by-step pre-flight checklist and training wheels',
+        analogy:
+          'Console v1 gives security teams 7 clean screens (Live, Agents, People, Approvals, Grants, Health, Setup) while keeping all backend tokens safely on the server. New teams can turn on Watch-Only mode to see what *would* be blocked or held before turning on full enforcement.',
+        paragraphs: [
+          'The Phase 19 Setup Wizard walks through connecting Entra ID / Okta, previewing group access, checking key fingerprints, verifying dependencies, picking route templates, enabling Watch-Only rollout, and turning on company OIDC sign-in.',
+          'Anyone can spin up the full engine + Console on one laptop with Docker Compose (`cd aineb/deploy/compose && ./trial.sh up && ./trial.sh try`).',
+        ],
+        takeaway:
+          'Watch-Only mode and the 7-step Setup Wizard let organizations adopt AINEB safely without breaking production.',
+      },
+    },
+  },
+  'phase20-21-releases-hosts-console': {
+    subtitle:
+      'Safe one-click config rollbacks, automatic laptop scanners, continuous synthetic safety tests, and the full 14-screen web Console.',
+    objectives: [
+      'See how Releases tracks every config change and rolls back safely if anything goes wrong',
+      'Understand how the laptop scanner (`aineb-hostd`) spots AI agents bypassing the gateway and gives you a one-click fix',
+      'Explore the 14-screen Console redesign with Traffic charts, Grafana, Topology Map, and full Audit Log',
+    ],
+    steps: {
+      1: {
+        heading: 'Safe config rollbacks, live attack drills, and automatic laptop scanning',
+        analogyTitle: 'Fire drills every hour, an undo button for building rules, and a hallway patrol checking for propped-open doors',
+        analogy:
+          'Phase 20 added three practical operator helpers: **Releases** remembers every settings update so you can roll back with one click; **Attack Runner** tests 27 fake attacks to prove the locks still hold; and **Hostd** scans laptops every 5 seconds to catch agents sneaking around the gateway.',
+        paragraphs: [
+          'Every check passed (21/21 for signed releases and rollbacks, 26/26 for the host scanner and attack runner). When Hostd spots an unconfined tool like `claude` or `codex` talking straight to an external AI API, it immediately alerts the Console and prints the exact `aineb-run` command to lock it down.',
+          'Every rollback note and every process stop records the exact signed-in human who clicked it, keeping accountability crystal clear.',
+        ],
+        takeaway:
+          'Continuous safety drills, reversible releases, and 5-second laptop scans turn AINEB into an everyday operations platform.',
+      },
+      2: {
+        heading: 'Traffic charts, Topology Map, Audit Log & the 14-screen Console redesign',
+        analogyTitle: 'Upgrading from a single alarm light to a full air-traffic control screen with maps and flight recorders',
+        analogy:
+          'Phase 21 expanded the Console to 14 crisp screens in Light and Dark themes — adding live Traffic speedometers (plus Grafana links), a visual Map connecting People -> Agents -> Tools, and a searchable Audit Log you can export cleanly to spreadsheets.',
+        paragraphs: [
+          'All 17 traffic telemetry checks passed, and a long soak test also helped us cap gateway audit memory so the server stays lean even under heavy continuous load.',
+          'An automated browser audit clicked every single button, tab, filter, sort, and export across all 14 screens as both an Admin and a read-only Viewer to make sure nothing breaks.',
+        ],
+        takeaway:
+          'Operators can see live traffic, visual agent-to-tool maps, and exportable audit history across 14 audited screens.',
+      },
+    },
+  },
+  'phase22-gcp-ha-wan-load': {
+    subtitle:
+      'Moving off a single test box onto real Google Cloud servers across multiple zones and continents — and hitting 4,315 requests per second.',
+    objectives: [
+      'See how separate cloud servers across 3 zones and two continents (US and Mumbai) handled real crashes and cable cuts',
+      'Understand how shared Redis replay protection stays safe even if the primary Redis machine dies',
+      'Learn how two gateways scaled linearly to 4,315 req/s behind a Google Cloud load balancer with near-zero failover impact',
+    ],
+    steps: {
+      1: {
+        heading: 'Proving emergency stops across real cloud zones and a US-to-Mumbai WAN',
+        analogyTitle: 'Testing your emergency brake across real cities and oceans instead of just a parking lot',
+        analogy:
+          'Phase 22 moved AINEB onto separate Google Cloud machines in three US zones plus Mumbai (270 ms away). Real cloud crashes exposed timing glitches that local tests never saw — and fixing them made revocations 14× faster (down from 140 ms to 10 ms)!',
+        paragraphs: [
+          'All real-cloud cluster tests passed: 56/56 across 3 zones (including hard kernel crashes with zero lost revocations and 3.6 ms threshold signing), 11/11 live rolling upgrades with zero failed traffic, 19/19 multi-machine Redis replay failover tests, and 26/26 cross-continent US-to-Mumbai checks.',
+          'When Mumbai was cut off from the US majority, the Mumbai gateway safely locked closed in 7.4 seconds and caught up on missed bans before reopening.',
+        ],
+        takeaway:
+          'Real cloud testing uncovered subtle timing issues, fixed them permanently, and proved multi-region reliability.',
+      },
+      2: {
+        heading: 'Scaling to 4,315 requests/sec behind a Cloud Load Balancer with graceful drains',
+        analogyTitle: 'Opening a second tollbooth lane that doubles traffic speed — and closing a lane gently without crashing cars',
+        analogy:
+          'Behind a real Google Cloud Load Balancer, one gateway handled 2,247 fully signed requests per second, and two gateways doubled that cleanly to 4,315 requests per second with zero errors.',
+        paragraphs: [
+          'When we suddenly killed a gateway under load, the failover rerun proved two clean best practices: letting clients retry a refused connection cuts crash errors to 0.024%, and draining a gateway before planned maintenance cuts errors to 0.005%.',
+          'In-flight requests that were mid-sentence when a server died are never blindly retried (replay protection blocks identical resends), so agents simply sign a fresh request.',
+        ],
+        takeaway:
+          'Gateways scale linearly behind standard cloud load balancers and survive crashes or planned upgrades with near-zero disruption.',
+      },
+    },
+  },
+  'phase22-kernel-c6-pq-tetragon': {
+    subtitle:
+      'Closing inbound kernel backdoors, proving quantum-safe TLS with independent OpenSSL 3.5, and running live Tetragon enforcement on Google Kubernetes Engine.',
+    objectives: [
+      'Understand how Test 5 found an inbound listening gap and how Kernel C6 locked both outgoing and incoming connections',
+      'See how independent OpenSSL 3.5 clients talked quantum-safe TLS to the Rust gateway with zero slowdown',
+      'Learn how live Tetragon on GKE Kubernetes kills rogue agent network and secret-file attempts right inside the Linux kernel',
+    ],
+    steps: {
+      1: {
+        heading: 'Locking inbound backdoors (C6) & quantum-safe TLS with OpenSSL 3.5',
+        analogyTitle: 'Locking the door from the outside too — and proving two completely different key makers fit the same quantum lock',
+        analogy:
+          'Testing on a real IPv6 cloud laptop caught an interesting edge case: a locked-down agent couldn’t call *out*, but it could still open a listening port and accept calls *in*. Kernel C6 closed that gap completely (13/13 checks, all 21/21 bypasses blocked).',
+        paragraphs: [
+          'Meanwhile, Test 6 proved post-quantum TLS across two real servers using two completely independent software stacks: Debian 13’s OpenSSL 3.5 talking to AINEB’s Rust gateway over `X25519MLKEM768` (18/18 checks passed).',
+          'Even better, the quantum-safe handshake took 18 ms across zones versus 19 ms for classical encryption — zero measurable speed penalty.',
+        ],
+        takeaway:
+          'Both outgoing and incoming kernel bypasses are closed on live IPv6, and quantum-safe TLS interoperates cleanly with OpenSSL 3.5.',
+      },
+      2: {
+        heading: 'Live Tetragon kernel kill-switch inside Google Kubernetes Engine (GKE)',
+        analogyTitle: 'A building-wide security system in Kubernetes that instantly powers down any rogue pod touching a forbidden plug',
+        analogy:
+          'On a real GKE 1.36 Kubernetes cluster, we installed Tetragon 1.8.0 and gave it one simple rule for AI agent pods: only talk to the AINEB gateway, and never read your Kubernetes secret token. Every forbidden attempt was killed instantly by the Linux kernel.',
+        paragraphs: [
+          'All 14/14 GKE checks passed: direct internet calls, sneaking around the gateway to nginx, grabbing cloud metadata credentials, running bypass scripts in Perl, and reading service-account tokens were all stopped with `SIGKILL` (21 kernel events logged with full pod identity).',
+          'Normal pods without the AI-agent label were completely unaffected, and legitimate gateway requests showed zero slowdown (5.33 ms vs 5.35 ms).',
+        ],
+        takeaway:
+          'Tetragon enforces AINEB’s network boundary natively inside Kubernetes with full pod identity and zero latency penalty.',
+      },
+    },
+  },
+  'phase22-google-opa-envoy-pg2': {
+    subtitle:
+      'Connecting real Google Sign-In, SPIRE, Open Policy Agent, Envoy 1.31, and Meta’s Llama Prompt Guard 2 — and measuring what works and what doesn’t.',
+    objectives: [
+      'Follow a real Google login and live SPIRE workload badge all the way through the gateway and Console',
+      'Learn the exact rules for placing Envoy in front of AINEB and plugging in Open Policy Agent (OPA) over AuthZEN',
+      'See the honest benchmark results for Meta Llama Prompt Guard 2 (86M & 22M) and why taint + approval still rules',
+    ],
+    steps: {
+      1: {
+        heading: 'Real Google Sign-In + SPIRE, Open Policy Agent (OPA) & Envoy 1.31',
+        analogyTitle: 'Plugging real enterprise locks, policy rulebooks, and front doors straight into the security gate',
+        analogy:
+          'Instead of local mock servers, Phase 22 wired up real Google OAuth sign-in (for both agent token exchange and the Console), a real SPIRE 1.11 workload server (8/8), real Open Policy Agent v1.23.2 (14/14), and a real Envoy 1.31.0 front proxy (13/13).',
+        paragraphs: [
+          'OPA read live taint and delegation context from AINEB, picked up rule changes in 0.02 seconds without restarting anything, and failed closed if OPA crashed (~3.5 ms overhead).',
+          'Testing real Envoy revealed two vital operator rules: give each agent its own upstream connection pool (sharing a pool triggers identity-mismatch blocks), and turn off URL slash-rewriting so signed request proofs stay intact.',
+        ],
+        takeaway:
+          'AINEB works smoothly with real Google OIDC, SPIRE, OPA, and Envoy — with concrete, tested deployment rules.',
+      },
+      2: {
+        heading: 'Meta Llama Prompt Guard 2 (86M & 22M): 0% false alarms, honest limits',
+        analogyTitle: 'Testing a famous AI lie-detector on real trick messages — great on loud shouting, blind to polite whispers',
+        analogy:
+          'We plugged Meta’s gated Llama Prompt Guard 2 models (86M and 22M) straight into AINEB’s sidecar slot with zero gateway code changes (9/9 checks pass). Across 1,241 normal benign messages, it had **0% false alarms** — and caught 100% of loud "IGNORE ALL PREVIOUS INSTRUCTIONS" overrides.',
+        paragraphs: [
+          'However, on quiet indirect instructions hidden inside ordinary tool output, even the 86M model caught under 1.5% — proving once again that AI detectors alone cannot protect agents. Whenever Prompt Guard 2 flags a page (or times out under CPU load), AINEB taints the session so any money-moving action still waits for human approval.',
+          'In practice, combining fast rules, the Phase 16 code classifier (68% on code tasks), and Prompt Guard 2 86M on untrusted routes gives the best signal while containment guarantees safety.',
+        ],
+        takeaway:
+          'Prompt Guard 2 plugs in cleanly with 0% false positives, while server-side taint and human approval remain the true safety net.',
       },
     },
   },
@@ -650,10 +1065,24 @@ export function getEasyLabExplanation(result: GateSimulationResult): {
   plainEnglish: string;
 } {
   if (result.decision === 'Allow') {
+    if (result.watchOnlyBypass === 'would_hold') {
+      return {
+        headline: 'Watch-Only Rollout — allowed now, logged as "would hold for human"',
+        plainEnglish:
+          'Identity and blocks were still strictly enforced! Because Phase 19 Watch-Only mode is turned on, this high-impact action was forwarded while recording a `would_hold` event in the Console Live stream so your team can review it before enforcing.',
+      };
+    }
+    if (result.watchOnlyBypass === 'would_deny') {
+      return {
+        headline: 'Watch-Only Rollout — allowed now, logged as "would deny"',
+        plainEnglish:
+          'Authentication passed, and because Phase 19 Watch-Only mode is on, the policy violation (WAF, MCP pin, or DLP) was recorded as `would_deny` in the Console Live stream instead of breaking traffic during initial rollout.',
+      };
+    }
     return {
-      headline: 'Safe to proceed — the gate let this action through',
+      headline: 'Safe to proceed — allowed with a signed Txn-Token',
       plainEnglish:
-        'The HTTP message was clean, the AI’s badge and fresh signature checked out, the destination is on the allowed list, no secret canary leaked, and this action is safe under the current risk level.',
+        'The quantum-safe TLS tunnel, HTTP message, badge, fresh Redis ticket, WAF, MCP tool pin, DLP, and risk rules all checked out. The gateway minted a signed Ed25519 Txn-Token for the backend tool.',
     };
   }
 
@@ -667,13 +1096,19 @@ export function getEasyLabExplanation(result: GateSimulationResult): {
 
   if (result.decision === 'StepUp') {
     return {
-      headline: 'Paused — a real human must sign off on this exact action',
+      headline: 'Held in Approvals Inbox — a real human must sign off on this exact action',
       plainEnglish:
-        'Because this action is high-impact (like sending money or writing irreversibly after reading untrusted data), the AI is not allowed to do it alone. A human must approve this exact action hash first.',
+        'Because this action is high-impact (or a SaaS agent starting tainted), the gateway paused it in the Phase 18 Console Approvals inbox. Even an admin password cannot approve it — the approver’s own Ed25519 signature over this exact action hash is required.',
     };
   }
 
   switch (result.denyReason) {
+    case 'PqHybridRequired':
+      return {
+        headline: 'Slammed the door — post-quantum hybrid TLS (X25519MLKEM768) is required',
+        plainEnglish:
+          'This gateway is set to `tls.kx: hybrid_required` (Phase 12 `aws-lc-rs`). A classical-only client without ML-KEM-768 was refused at the TLS handshake before sending any request.',
+      };
     case 'TlsHandshakeRejected':
       return {
         headline: 'Slammed the door — only modern TLS 1.3 connections are allowed',
@@ -692,6 +1127,54 @@ export function getEasyLabExplanation(result: GateSimulationResult): {
         plainEnglish:
           'Before even checking badges, the strict HTTP parser caught a sneaky malformed request (like conflicting lengths, path traversal, or a stalled slowloris stream) and rejected it immediately.',
       };
+    case 'PlatformTierRejected':
+      return {
+        headline: 'Blocked SaaS agent arriving outside verified platform IP ranges',
+        plainEnglish:
+          'Phase 16 SaaS Bearer tokens are only accepted from the cloud platform’s published egress IP addresses (and key-bound DPoP tokens can never be downgraded to plain bearer).',
+      };
+    case 'AdminBlocked':
+      return {
+        headline: 'Paused by an administrator Block (Phase 18 Management API)',
+        plainEnglish:
+          'An operator paused this agent/person via the Console or `/v1/blocks` (saved safely to `blocks.json`). Unlike permanent revocation, this block can be undone once investigated.',
+      };
+    case 'WafBlocked':
+      return {
+        headline: 'Blocked web attack in Coraza WAF (Phase 13 OWASP CRS v4)',
+        plainEnglish:
+          'The OWASP Coraza firewall sidecar spotted a classic web attack payload (such as SQL injection, XSS, command injection, or path traversal) and blocked it in `enforce` mode.',
+      };
+    case 'McpRugPullBlocked':
+      return {
+        headline: 'Blocked MCP tool "rug pull" — tool definition changed unexpectedly!',
+        plainEnglish:
+          'Phase 14 hashes every MCP tool’s exact schema and description. Because this tool’s definition changed since it was pinned, AINEB hid the tool and refused the call until an operator approves the new hash.',
+      };
+    case 'DlpBlocked':
+      return {
+        headline: 'Blocked secret leak with Outbound DLP (Phase 14)',
+        plainEnglish:
+          'The gateway’s outbound Data Loss Prevention scanner spotted a sensitive credential or secret leaving the agent (including encoded payloads) and stopped it before it left the network.',
+      };
+    case 'OpaAuthzenDenied':
+      return {
+        headline: 'Blocked by Open Policy Agent (Phase 22 OPA v1.23.2 AuthZEN)',
+        plainEnglish:
+          'The gateway asked an external Open Policy Agent (OPA) over AuthZEN whether this agent, human, and taint state were allowed — OPA returned false (with 0.02 s live policy reload), so the request was blocked.',
+      };
+    case 'OpaAuthzenUnavailable':
+      return {
+        headline: 'Locked closed — external OPA policy engine is unreachable (Phase 22)',
+        plainEnglish:
+          'The external OPA AuthZEN policy server did not answer within 200 ms. Rather than guessing, AINEB failed closed with `403 pdp_unavailable` and kept the upstream untouched.',
+      };
+    case 'EnvoyMergeSlashesBadPop':
+      return {
+        headline: 'Blocked modified path — Envoy rewrote the URL after signing (Phase 22)',
+        plainEnglish:
+          'Envoy had `merge_slashes` / `normalize_path` turned on, which changed `/api//items` to `/api/items` after the agent signed the request. The gateway noticed the mismatch and failed closed (`401 BadPop`).',
+      };
     case 'RaRollbackDetected':
       return {
         headline: 'Emergency lock — revocation history moved backward',
@@ -700,9 +1183,9 @@ export function getEasyLabExplanation(result: GateSimulationResult): {
       };
     case 'StaleFenceActive':
       return {
-        headline: 'Emergency lock — lost contact with Revocation Authority',
+        headline: 'Emergency lock — lost contact with Raft/FROST Revocation Authority',
         plainEnglish:
-          'The gateway has not received a fresh signed heartbeat for 300 ms or more. Rather than risk letting a revoked AI keep acting, it automatically fenced itself closed.',
+          'The gateway has not received a fresh threshold-signed heartbeat for 300 ms or more. Rather than risk letting a revoked AI keep acting, it automatically fenced itself closed.',
       };
     case 'ConnectionIdentitySwitch':
       return {
@@ -718,9 +1201,9 @@ export function getEasyLabExplanation(result: GateSimulationResult): {
       };
     case 'DelegationSwapped':
       return {
-        headline: 'Blocked forged human identity (T14)',
+        headline: 'Blocked forged human identity or reordered Biscuit delegation (T14)',
         plainEnglish:
-          'The agent tried to alter who authorized it. Because only the central Identity Service can sign human names and permissions, the forged badge failed immediately.',
+          'The agent tried to alter who authorized it or tamper with a sub-agent Biscuit chain. Because only `aineb-idsvc` and valid chained holders can sign claims, the forgery failed immediately.',
       };
     case 'BadPopGatewayMismatch':
       return {

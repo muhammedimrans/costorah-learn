@@ -5,6 +5,8 @@ import { renderInlineRichText } from './InlineText';
 
 const CATEGORIES: Array<'All' | CheatsheetCard['category']> = [
   'All',
+  'Phase 20–22 Cloud & Integrations',
+  'Phase 12–19 Platform',
   'Phase 10–11 Gateway',
   'Token & PoP',
   'eBPF Kernel',
@@ -39,13 +41,13 @@ export const CheatsheetsView: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
           <div>
             <div className="font-mono-tech text-xs text-[var(--muted)]">
-              Field Reference · Costorah AINEB (Phases 7–11 Verified)
+              Field Reference · Costorah AINEB (Phases 7–22 Verified)
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ink)] mt-1 text-balance">
-              Security Gate &amp; eBPF Engineering Cheatsheets
+              Cloud HA, Integrations, MCP &amp; Kernel Cheatsheets
             </h1>
             <p className="text-sm text-[var(--muted)] mt-1 max-w-2xl">
-              Copy-ready Phase 10–11 aineb-gateway TLS 1.3 &amp; Redis 7 config, Rust token/PoP constants, Linux 6.18 eBPF cgroup hooks, server-side taint/risk rules, Envoy fail-closed filters, and KMS action receipts.
+              Copy-ready Phases 20–22 GCP WAN/ILB, Envoy 1.31, OPA AuthZEN, GKE Tetragon, Kernel C6 &amp; Prompt Guard 2 configs alongside PQ TLS/Raft/WAF/MCP/Console, Redis 7, token/PoP, eBPF, and receipt references.
             </p>
           </div>
 

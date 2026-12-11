@@ -19,6 +19,7 @@ interface OverviewViewProps {
   onChangeReadingMode: (mode: ReadingMode) => void;
   onStartLesson: (slug: string) => void;
   onOpenLab: () => void;
+  onOpenConsole: () => void;
   onOpenEvidence: () => void;
   isDark: boolean;
 }
@@ -29,6 +30,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onChangeReadingMode,
   onStartLesson,
   onOpenLab,
+  onOpenConsole,
   onOpenEvidence,
   isDark,
 }) => {
@@ -113,10 +115,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 </button>
                 <button
                   type="button"
+                  onClick={onOpenConsole}
+                  className="font-mono-tech text-xs font-semibold text-[var(--ink)] hover:underline underline-offset-4 px-1 py-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  See real Console UI
+                </button>
+                <span aria-hidden="true" className="text-[var(--muted)] text-xs">
+                  ·
+                </span>
+                <button
+                  type="button"
                   onClick={onOpenEvidence}
                   className="font-mono-tech text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] underline underline-offset-4 px-1 py-1.5 whitespace-nowrap cursor-pointer"
                 >
-                  Inspect 111/112 test evidence
+                  Inspect Phases 7–22 evidence
                 </button>
               </div>
             </div>
@@ -184,7 +196,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </h2>
             </div>
             <span className="font-mono-tech text-xs text-[var(--muted)]">
-              6 threat classes · verified across Phases 7–11
+              6 threat classes · verified across Phases 1–22
             </span>
           </div>
 
@@ -302,7 +314,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 id="overview-path-heading"
                 className="font-display text-2xl font-bold text-[var(--ink)] mt-1"
               >
-                Explore the 01–06 architecture modules
+                Explore the 01–09 architecture modules
               </h2>
             </div>
             <span className="font-mono-tech text-xs text-[var(--muted)]">

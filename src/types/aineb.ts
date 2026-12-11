@@ -1,4 +1,4 @@
-export type AppMode = 'overview' | 'learn' | 'lab' | 'cheatsheets' | 'blueprint';
+export type AppMode = 'overview' | 'learn' | 'lab' | 'console' | 'cheatsheets' | 'blueprint';
 
 export type ReadingMode = 'easy' | 'technical';
 
@@ -120,12 +120,15 @@ export type GateDecision = 'Allow' | 'StepUp' | 'Sink' | 'Deny';
 export type DenyReason =
   | 'None'
   | 'TlsHandshakeRejected'
+  | 'PqHybridRequired'
   | 'MtlsCertRejected'
   | 'HttpSmugglingBlocked'
   | 'MissingToken'
   | 'DuplicateHeader'
   | 'BadSig'
   | 'DelegationSwapped'
+  | 'PlatformTierRejected'
+  | 'AdminBlocked'
   | 'RevokedCredential'
   | 'RevokedAgent'
   | 'RevokedHuman'
@@ -137,6 +140,12 @@ export type DenyReason =
   | 'RedisReadOnly'
   | 'StaleFenceActive'
   | 'RaRollbackDetected'
+  | 'WafBlocked'
+  | 'McpRugPullBlocked'
+  | 'DlpBlocked'
+  | 'OpaAuthzenDenied'
+  | 'OpaAuthzenUnavailable'
+  | 'EnvoyMergeSlashesBadPop'
   | 'UnknownRoute404'
   | 'ApprovalInvalid'
   | 'RiskClosed';
@@ -161,11 +170,25 @@ export type ApprovalState =
   | 'stale_taint';
 
 export type TlsConnectionState =
+  | 'tls13_pq_hybrid'
   | 'tls13'
+  | 'tls13_classical_only_rejected'
   | 'tls13_mtls_ok'
   | 'tls12_or_plain'
   | 'mtls_bad_ca'
   | 'slow_handshake';
+
+export type WafInspectionState = 'clean' | 'monitor_hit' | 'enforce_block';
+
+export type McpPolicyState = 'pinned_ok' | 'rug_pull_changed' | 'dlp_secret_leak';
+
+export type AgentTrustTier = 'native_pop' | 'biscuit_subagent' | 'saas_dpop' | 'saas_bearer_bad_ip';
+
+export type PolicyEngineState = 'in_process_ok' | 'opa_authzen_ok' | 'opa_authzen_deny' | 'opa_authzen_down';
+
+export type PromptGuardState = 'clean' | 'pg2_86m_flagged' | 'pg2_sidecar_down';
+
+export type FrontProxyState = 'direct' | 'envoy_per_agent' | 'envoy_shared_pool' | 'envoy_merge_slashes';
 
 export type NonceStatus =
   | 'fresh'
@@ -179,14 +202,22 @@ export type RevocationAxis = 'none' | 'credential' | 'agent' | 'human';
 export interface GateSimulationInput {
   tlsState: TlsConnectionState;
   httpAttack: HttpAttackKind;
+  frontProxy?: FrontProxyState;
+  agentTier: AgentTrustTier;
   tokenValid: boolean;
   delegationTampered: boolean;
   gatewayMatchesPop: boolean;
   nonceStatus: NonceStatus;
+  adminBlocked: boolean;
   revocationAxis: RevocationAxis;
   connectionIdentitySwitched: boolean;
   raLogRollback: boolean;
   raHeartbeatAgeMs: number; // >= 300ms triggers stale fence
+  wafState: WafInspectionState;
+  mcpState: McpPolicyState;
+  policyEngine?: PolicyEngineState;
+  promptGuard?: PromptGuardState;
+  watchOnlyRollout: boolean; // Phase 19: identity enforced, policy logs would_deny/would_hold
   routeKnown: boolean; // false -> 404 default-deny route table
   untrustedSeen: boolean;
   sensitiveSeen: boolean;
@@ -211,6 +242,8 @@ export interface ActionReceiptPreview {
   taintFlags: string[];
   hmacTag: string;
   kmsKeyId: string;
+  txnTokenIssued?: boolean;
+  watchOnlyTag?: 'would_deny' | 'would_hold';
 }
 
 export interface GateSimulationResult {
@@ -226,6 +259,7 @@ export interface GateSimulationResult {
   upstreamCalled: boolean;
   httpStatus: number;
   decisionSummary: string;
+  watchOnlyBypass?: 'would_deny' | 'would_hold';
   traceSteps: Array<{
     stage: string;
     outcome: 'pass' | 'warn' | 'block' | 'sink';
