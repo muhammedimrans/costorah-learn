@@ -8,6 +8,11 @@ import type {
   GateSimulationResult,
   RiskMode,
   SearchItem,
+  V2ProjectRoute,
+  V2Risk,
+  V2Role,
+  V2RouteDecision,
+  V2WafMode,
 } from '../types/aineb';
 
 export const STALE_FENCE_MS = 300;
@@ -216,12 +221,16 @@ export function evaluateAinebGate(
         domain: 'aineb-receipt-v1\\0',
         seq: 1048,
         prevHash,
+        projectId:
+          input.projectIsolation === 'no_project' ? 'unmatched' : 'finance',
         spiffeId:
           input.agentTier === 'biscuit_subagent'
-            ? 'spiffe://prod.costorah/agent/payments-07 -> subagent/invoice-bot'
+            ? 'spiffe://acme/agent/finance/payments-07 -> subagent/invoice-bot'
             : input.agentTier === 'saas_dpop'
               ? 'saas://copilot-studio/agent/finance-helper'
-              : 'spiffe://prod.costorah/agent/payments-07',
+              : input.projectIsolation === 'no_project'
+                ? 'spiffe://acme/agent/unassigned/rogue-bot'
+                : 'spiffe://acme/agent/finance/payments-07',
         humanDelegator: 'alice.chen@corp.example',
         decision,
         denyReason,
@@ -631,6 +640,99 @@ export function evaluateAinebGate(
     stage: '4. Agent PoP & Redis Nonce',
     outcome: 'pass',
     detail: 'Agent PoP (or DPoP jti) verified + fresh nonce recorded in shared Redis 7 (SET NX EX 11 s; p50 2.12 ms).',
+  });
+
+  // 4b. Costorah v2: Projects Gateway Isolation (agent_prefix -> (project, prefix) -> connect-time SSRF -> scoped approvers & release keys)
+  const projectIso = input.projectIsolation ?? 'active_finance';
+  if (projectIso === 'no_project') {
+    traceSteps.push({
+      stage: '4b. v2 Project Isolation',
+      outcome: 'block',
+      detail: 'Costorah v2 Test 8: Agent SPIFFE ID (`spiffe://acme/agent/unassigned/rogue-bot`) matches no active project `agent_prefix` -> refused (`403 NoProject`).',
+    });
+    return buildResult(
+      'Deny',
+      'NoProject',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      403,
+      'Denied (403 NoProject): Agent ID sits outside every registered project `agent_prefix`; gateway refuses before route lookup.'
+    );
+  }
+  if (projectIso === 'project_archived') {
+    traceSteps.push({
+      stage: '4b. v2 Project Isolation',
+      outcome: 'block',
+      detail: 'Costorah v2 Test 15: Project `finance` is Archived -> all `finance` agents stopped within kill-switch window while `support` continues undisturbed; prefix stays reserved.',
+    });
+    return buildResult(
+      'Deny',
+      'ProjectArchived',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      403,
+      'Denied (403 ProjectArchived): Project `finance` is archived — all its agents are blocked while audit logs and prefix reservations remain intact.'
+    );
+  }
+  if (projectIso === 'project_release_scope_violation') {
+    traceSteps.push({
+      stage: '4b. v2 Project Isolation',
+      outcome: 'block',
+      detail: 'Costorah v2 Test 11: Release signed with `aineb-projects` project release key touched `support` routes and the company baseline -> entire release rejected by gateway.',
+    });
+    return buildResult(
+      'Deny',
+      'ProjectReleaseScopeViolation',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      403,
+      'Denied (403 Release Scope): Project release key is trusted only for its own project section — touching another project or company baseline rejects the entire release.'
+    );
+  }
+  if (projectIso === 'private_upstream_rebinding') {
+    traceSteps.push({
+      stage: '4b. v2 Project Isolation',
+      outcome: 'block',
+      detail: 'Costorah v2 Tests 5 & 13: Route hostname resolved to a public IP at save time, then re-bound to `169.254.169.254` at connect time -> refused before TCP connect (blocks RFC 1918, loopback, link-local, NAT64, octal/decimal spellings).',
+    });
+    return buildResult(
+      'Deny',
+      'PrivateUpstreamSsrf',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      403,
+      'Denied (403 PrivateUpstreamSsrf): Connect-time upstream address check caught DNS rebinding to `169.254.169.254` (cloud metadata) outside baseline allowlist.'
+    );
+  }
+  if (projectIso === 'cross_project_approver') {
+    traceSteps.push({
+      stage: '4b. v2 Project Isolation',
+      outcome: 'block',
+      detail: 'Costorah v2 Test 9: A `support` approver signed approval for a `finance` held payment -> refused because approver Ed25519 keys belong to one project only; payment stays held.',
+    });
+    return buildResult(
+      'StepUp',
+      'CrossProjectApproverDenied',
+      effectiveModeBefore,
+      false,
+      'none',
+      false,
+      403,
+      'Step-Up Held (403 CrossProjectApproverDenied): Approver key belongs to project `support`, not `finance` — cross-project approval rejected.'
+    );
+  }
+  traceSteps.push({
+    stage: '4b. v2 Project Isolation',
+    outcome: 'pass',
+    detail: 'Matched `spiffe://acme/agent/finance/` -> project `finance` (`Active`); searching `(finance, prefix)` table only with connect-time SSRF guard & company baseline.',
   });
 
   // 5. Default-deny route table + Phase 13 Coraza WAF + Phase 14 MCP Pinning & DLP
@@ -1101,4 +1203,95 @@ export function formatEffectLabel(effect: ActionEffect): string {
     case 'Money':
       return 'Money / Transfer';
   }
+}
+
+/* ---------- Costorah v2: Projects Pure Policy Rules (matches aineb/src/projects.rs) ---------- */
+
+const V2_DECISION_ORDER: Record<V2RouteDecision, number> = {
+  Allow: 0,
+  NeedsApproval: 1,
+  Deny: 2,
+};
+
+const V2_WAF_ORDER: Record<V2WafMode, number> = {
+  Off: 0,
+  Monitor: 1,
+  Enforce: 2,
+};
+
+/**
+ * Mirrors `route_risk` in Costorah v2 (`aineb/src/projects.rs`, Design §6):
+ * Risk is always computed strictly from the diff — never trusted from the author.
+ */
+export function computeV2RouteRisk(
+  oldRoute: V2ProjectRoute | null,
+  newRoute: V2ProjectRoute | null,
+  privateUpstream: boolean
+): V2Risk {
+  if (oldRoute && !newRoute) return 'Tightens';
+  if (!oldRoute && !newRoute) return 'Tightens';
+  if (
+    newRoute &&
+    (privateUpstream ||
+      newRoute.effect === 'Money' ||
+      newRoute.effect === 'WriteIrreversible')
+  ) {
+    return 'High';
+  }
+  if (!oldRoute && newRoute) return 'Loosens';
+  if (oldRoute && newRoute) {
+    if (oldRoute.upstream !== newRoute.upstream) return 'High';
+    const loosensDecision =
+      V2_DECISION_ORDER[newRoute.rule] < V2_DECISION_ORDER[oldRoute.rule];
+    const loosensWaf = V2_WAF_ORDER[newRoute.waf] < V2_WAF_ORDER[oldRoute.waf];
+    const raisesRate = newRoute.ratePerAgent > oldRoute.ratePerAgent;
+    const addsMethod = newRoute.methods.some((m) => !oldRoute.methods.includes(m));
+    const clearsUntrusted = oldRoute.responseUntrusted && !newRoute.responseUntrusted;
+    if (
+      loosensDecision ||
+      loosensWaf ||
+      raisesRate ||
+      addsMethod ||
+      clearsUntrusted
+    ) {
+      return 'Loosens';
+    }
+    return 'Tightens';
+  }
+  return 'Tightens';
+}
+
+/**
+ * Mirrors `can_apply` in Costorah v2 (`aineb/src/projects.rs`, Design §6):
+ * Authors can never self-approve Loosens or High changes; project admins can never approve High.
+ */
+export function canApplyV2Change(
+  risk: V2Risk,
+  author: string,
+  approver: string,
+  roles: V2Role[]
+): { ok: true } | { ok: false; reason: string } {
+  const has = (r: V2Role) => roles.includes(r);
+  if (risk === 'Tightens') {
+    if (has('ProjectAdmin') || has('CompanyAdmin')) return { ok: true };
+    return { ok: false, reason: 'only project admins and company admins change routes' };
+  }
+  if (risk === 'Loosens') {
+    if (approver === author) {
+      return {
+        ok: false,
+        reason: 'someone other than the author must approve a change that loosens security',
+      };
+    }
+    if (has('ProjectAdmin') || has('CompanyAdmin')) return { ok: true };
+    return { ok: false, reason: 'only project admins and company admins change routes' };
+  }
+  if (approver === author) {
+    return {
+      ok: false,
+      reason: 'someone other than the author must approve a high-risk change',
+    };
+  }
+  if (has('CompanyAdmin')) return { ok: true };
+  return { ok: false, reason: 'a company admin must approve a high-risk change' };
 }

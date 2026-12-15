@@ -1,6 +1,7 @@
 export interface CheatsheetCard {
   id: string;
   category:
+    | 'v2 Projects (M1)'
     | 'Phase 20–22 Cloud & Integrations'
     | 'Phase 12–19 Platform'
     | 'Phase 10–11 Gateway'
@@ -16,6 +17,91 @@ export interface CheatsheetCard {
 }
 
 export const CHEATSHEET_CARDS: CheatsheetCard[] = [
+  {
+    id: 'v2-aineb-projects-m1-service',
+    category: 'v2 Projects (M1)',
+    title: 'Costorah v2 M1: `aineb-projects` Service Config & `/v1/projects` API (`48/48` Pass)',
+    summary:
+      'Built on branch `v2` (`9c2219f5`, `aineb/docs/projects-service.md`): serves `/v1/projects` over a SHA-256 hash-chained `projects.log` with `404` non-member concealment and project API keys.',
+    code: `# Run M1 projects service (loopback/private network behind Console BFF):
+cargo build --release --bin aineb-projects
+aineb-projects /etc/aineb/projects.json
+
+{
+  "listen": "127.0.0.1:7300",
+  "state_dir": "/var/lib/aineb-projects",
+  "console_token_file": "/etc/aineb/secrets/projects_console_token.txt", // >= 32 chars
+  "company_admins": ["security-lead@acme.com"],
+  "max_admins": 2,                           // configurable 1..=5
+  "agent_prefix_root": "spiffe://acme/agent/",
+  "baseline": {
+    "allow_private_upstreams": ["10.20.0.0/24"],
+    "allow_internal_hosts": ["ledger.internal"]
+  }
+}`,
+    bullets: [
+      {
+        label: 'Two Callers Only (`404` for Outsiders)',
+        detail: 'People authenticate via Console BFF (`Authorization: Bearer <console_token>` + `x-aineb-actor` + `x-aineb-groups`; missing token → `401`). Automation uses `aineb_pk_<id>_<secret>` (SHA-256 stored, `read`/`propose` only, ≤90 days; approve/members/keys → `403`).',
+      },
+      {
+        label: 'Tamper-Stop Event Log & `48/48` M1 Tests (`results/v2_projects_results.json`)',
+        detail: 'Replays & verifies `<state_dir>/projects.log` on start (any edit/cut/reorder stops startup). Covers design tests 1–5, 16, 18–21, stale change detection, rollback, upstreams & keys.',
+      },
+    ],
+  },
+  {
+    id: 'v2-roles-diff-risk-baseline',
+    category: 'v2 Projects (M1)',
+    title: 'Costorah v2: 5 Roles, Computed Diff Risk (`route_risk` / `can_apply`) & Baseline',
+    summary:
+      'Separates rule-writing from action-approving, computes risk strictly from the route diff (never author text), and enforces company baseline floors ("stricter wins").',
+    code: `// Computed from diff (aineb/src/projects.rs):
+// Tightens -> close route | Allow->NeedsApproval->Deny | WAF monitor->enforce | lower rate
+//            (any ProjectAdmin applies immediately)
+// Loosens  -> open route | weaken rule/WAF | raise rate | add method | untrusted off
+//            (2nd ProjectAdmin or CompanyAdmin, NEVER author -> watch-only -> enforce)
+// High     -> money | write_irreversible | new/changed/private upstream | member bodies ON
+//            (CompanyAdmin ONLY, NEVER author -> watch-only -> signed project release)
+
+// Company baseline floor (projects can tighten, never loosen):
+// money/irreversible after outside content >= NeedsApproval | max TTL 300s | fail-closed`,
+    bullets: [
+      {
+        label: '5 Roles & Strict Separation',
+        detail: '`CompanyAdmin` (approves projects & High risk, sets baseline), `Owner` (manages people, ≤`max_admins`), `ProjectAdmin` (1–2, edits routes), `Approver` (own Ed25519 key scoped to 1 project), `Member` (read-only, bodies hidden by default).',
+      },
+      {
+        label: 'Lifecycle & Archiving',
+        detail: '`Requested -> Active (0 routes, closed) -> Archived` (stops all project agents at once, preserves audit chain, reserves name & prefix forever).',
+      },
+    ],
+  },
+  {
+    id: 'v2-gateway-isolation-22-tests',
+    category: 'v2 Projects (M1)',
+    title: 'Costorah v2: Gateway Isolation, Connect-Time SSRF & 22 Merge Tests (`M1–M7`)',
+    summary:
+      'Gateways enforce isolation independently of control-plane bugs; branch `v2` merges to `main` only after all 22 `finance`-vs-`support` tests pass on the GCP lab.',
+    formula: 'agent_prefix -> (project, prefix) table -> connect-time SSRF guard -> stricter baseline -> per-project audit chain',
+    code: `# Gateway-enforced v2 invariants (zero token format change in Phase 1):
+# 1. Unmatched agent SPIFFE ID -> 403 NoProject; non-overlapping prefixes (incl. /, case, %enc)
+# 2. Dual /pay routes: finance -> finance upstream, support -> support upstream
+# 3. Connect-time SSRF/DNS rebinding guard: blocks RFC 1918, 127/8, 169.254.169.254, ::1,
+#    fc00::/7, fe80::/10, IPv4-mapped/compatible/NAT64 IPv6, decimal/octal inet_aton spellings
+# 4. Project release key trusted ONLY for its own project section (touching baseline -> reject all)
+# 5. Upgrade path: existing gateway.json becomes project "default" (zero downtime until 2nd project)`,
+    bullets: [
+      {
+        label: '22 Isolation Proof Tests + Production Cross-Project Attack Runner',
+        detail: 'Tests 1–5 Rust unit/property, 6–15 real gateway/Redis/RA integration, 16–22 API & Playwright E2E — plus canary agents continuously probing cross-project routes, approvals & blocks in prod.',
+      },
+      {
+        label: 'Milestones `M1–M7` on `v2`',
+        detail: '`M1` Done (`aineb-projects`, `48/48`), `M2` Gateway isolation, `M3` Per-project audit chains, `M4` `idsvc` project grants, `M5` 9 Console screens (phone-ready), `M6` Upgrade + attack round, `M7` GCP multi-GW soak.',
+      },
+    ],
+  },
   {
     id: 'phase22-gcp-ha-wan-ilb',
     category: 'Phase 20–22 Cloud & Integrations',

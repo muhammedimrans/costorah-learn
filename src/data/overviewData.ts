@@ -39,34 +39,34 @@ export interface OverviewCopy {
 
 export const OVERVIEW_COPY: Record<ReadingMode, OverviewCopy> = {
   easy: {
-    kicker: 'Start Here · Plain-English Introduction to Costorah AINEB (Phases 1–22)',
+    kicker: 'Start Here · Plain-English Introduction to Costorah AINEB (Phases 1–22 + v2 Projects M1)',
     headline: 'A security checkpoint that keeps AI agents safe — even if they get tricked',
-    lead: 'Modern AI agents can read your emails, browse websites, and also send money or edit company files. If a hidden message tricks the AI, a normal filter might miss it. Costorah AINEB puts a locked hallway, a strict security gate, and a 14-screen operator web console in front of every real tool — now proven across real Google Cloud multi-zone VMs, GKE Kubernetes, and live security integrations.',
+    lead: 'Modern AI agents can read your emails, browse websites, and also send money or edit company files. Costorah AINEB puts a locked hallway, a strict Rust security gate, and a phone-ready 14-screen Console in front of every tool — proven across Google Cloud VMs and GKE, and now expanding with **Costorah v2: Projects** (Milestone M1 built, 48/48 tests passing) so every team gets its own isolated slice.',
     whatTitle: 'What we are building',
     whatBody:
-      'Costorah AINEB is a complete protective gate and control center between AI agents and the outside world. Every tool call passes through a compiled Rust security gateway (with web firewall, MCP tool pinning, OPA policies, secret scanning, and Prompt Guard 2), a Linux kernel lock and Kubernetes Tetragon guard stop agents from sneaking around it, and a 14-screen web Console lets humans approve risky actions, inspect host scanners, roll back signed releases, or pause any agent in one click.',
+      'Costorah AINEB is a complete protective gate and control center between AI agents and the outside world. Every tool call passes through a compiled Rust security gateway (with web firewall, MCP tool pinning, OPA policies, secret scanning, and Prompt Guard 2), a Linux kernel lock and Kubernetes Tetragon guard stop bypasses, and **Costorah v2: Projects** splits one company deployment into isolated team projects (`finance`, `support`) with two-person rule checks, scoped approvers, and a phone-ready web Console behind Cloudflare Tunnels.',
     whyTitle: 'Why we are building it',
     whyBody:
-      'Even Meta’s Llama Prompt Guard 2 (86M) — which we ran live on real gateways — catches 100% of obvious prompt overrides with 0% false alarms, yet misses 98.7% of subtle hidden instructions. Instead of hoping a detector catches every trick, Costorah AINEB controls where the AI is allowed to go, enforces kernel & Kubernetes blocks, tracks untrusted data, and holds high-risk actions for human sign-off.',
-    analogyTitle: 'Think of it like airport security + a bank vault + a control tower',
+      'Even Meta’s Llama Prompt Guard 2 (86M) — which we ran live on real gateways — catches 100% of obvious prompt overrides with 0% false alarms, yet misses 98.7% of subtle hidden instructions. Instead of hoping a detector catches every trick, Costorah AINEB controls where the AI can go, enforces kernel & Kubernetes blocks, separates teams into isolated v2 projects, and holds high-risk actions for human sign-off.',
+    analogyTitle: 'Think of it like airport security + locked team vaults + a control tower',
     analogyBody:
-      'Even if a traveler gets talked into carrying something risky, airport security checks their real passport (Google OIDC + SPIRE identity), verifies their tools were not swapped mid-flight (MCP pinning), scans bags for marked vault bills (canaries & DLP), asks a manager to sign off in the Console (step-up approval), and can freeze or cancel a badge across cloud zones in milliseconds.',
+      'Even if a traveler gets talked into carrying something risky, security checks their real passport (Google OIDC + SPIRE identity), keeps each team inside its own locked wing (v2 Projects & two-person rule changes), scans bags for marked vault bills (canaries & DLP), asks that team’s own manager to sign off in the Console, and freezes badges across cloud zones in milliseconds.',
     ctaPrimary: 'Start 01. Containment Fundamentals',
     ctaSecondary: 'Try the Live Security Simulator',
   },
   technical: {
-    kicker: 'Project Introduction · Costorah AINEB (Phases 1–22 · Multi-VM Cloud & Integrations Proven)',
-    headline: 'Deterministic L7 + Linux eBPF/Tetragon containment for autonomous AI agents',
-    lead: 'Probabilistic prompt classifiers ask "what is the agent reading?" and miss subtle indirect injections (verified in Phase 22 with Meta Llama Prompt Guard 2 86M: `0%` benign FP, `100%` explicit overrides, `0.6–1.3%` subtle hidden text). Costorah AINEB enforces "where can the agent go and what effects can it trigger?" — proven across Phases 1–22 on real multi-zone GCP VMs (`4,315 req/s` behind GCP ILB, `10 ms` 3-zone Raft ack, `26/26` US↔Mumbai WAN), dual-stack Kernel `C6` + GKE Tetragon `1.8.0`, OpenSSL `3.5.10` PQ interop, live Google OIDC + SPIRE, OPA `v1.23.2` AuthZEN, Envoy `1.31.0`, signed releases, `aineb-hostd`, and the 14-screen Console.',
+    kicker: 'Project Introduction · Costorah AINEB (Phases 1–22 + v2 Projects M1 Built on v2)',
+    headline: 'Deterministic L7 + Linux eBPF/Tetragon containment & v2 multi-team project isolation',
+    lead: 'Probabilistic prompt classifiers miss subtle indirect injections (verified in Phase 22 with Meta Llama Prompt Guard 2 86M: `0%` benign FP, `100%` explicit overrides, `0.6–1.3%` subtle hidden text). Costorah AINEB enforces deterministic containment across real multi-zone GCP VMs (`4,315 req/s` ILB, `10 ms` 3-zone Raft ack, `26/26` US↔Mumbai WAN), Kernel `C6` + GKE Tetragon `1.8.0`, OpenSSL `3.5.10` PQ, Google OIDC + SPIRE, OPA `v1.23.2`, Envoy `1.31.0`, Cloudflare-Tunnel & phone-hardened Console (`PR #24–#28`), and **Costorah v2: Projects** (`aineb-projects` M1 built on branch `v2`, `48/48` tests).',
     whatTitle: 'What we are building',
     whatBody:
-      'A full fail-closed enforcement plane (`aineb/` Rust workspace + Go Coraza WAF + `aineb-hostd` host scanner + signed release rollback + 14-screen React Console & Grafana telemetry) paired with Linux eBPF `C5`/`C6` egress+ingress confinement and GKE Tetragon `TracingPolicy`. It verifies Google OIDC / SPIRE / Biscuit / SaaS DPoP credentials, checks cross-zone Redis 7 nonces, runs OPA AuthZEN + taint/risk/canary/MCP/DLP + Prompt Guard 2, issues Ed25519 `Txn-Token` proofs, and logs Merkle + ML-DSA-65 receipts.',
+      'A fail-closed enforcement plane (`aineb/` Rust workspace + Go Coraza WAF + `aineb-hostd` + signed releases + 14-screen phone-ready Console + public site) paired with Linux eBPF `C5`/`C6` and GKE Tetragon `TracingPolicy`. **Costorah v2 (`PR #29` + M1 `9c2219f5`)** adds the new `aineb-projects` Rust service (`/v1/projects`, hash-chained `projects.log`, diff-computed `Tightens`/`Loosens`/`High` two-person review, `404` concealment) and gateway-enforced `(project, prefix)` isolation with connect-time DNS rebinding/SSRF defense and per-project audit chains.',
     whyTitle: 'Why we are building it',
     whyBody:
-      'Detection is probabilistic and adaptive attackers bypass classifiers. Costorah AINEB makes deterministic containment primary — backed by Phases 7–22 verification across separate cloud VMs (`56/56` 3-zone HA Raft/FROST, `19/19` cross-zone Redis failover, `26/26` WAN, `13/13` Kernel C6, `18/18` OpenSSL 3.5 PQ, `14/14` GKE Tetragon, `14/14` OPA, `13/13` Envoy, `9/9` Prompt Guard 2), 2.4M fuzz cases, `380 / 382` core mutations killed, and an explicit remaining open-items ledger.',
-    analogyTitle: 'Architectural guarantee: defense in depth across Kernel, GKE, L7, MCP & multi-zone HA',
+      'Detection is probabilistic and adaptive attackers bypass classifiers — and a single shared route/approver list doesn’t scale safely across multiple internal teams. Costorah AINEB makes deterministic containment primary across Phases 7–22 (`56/56` 3-zone HA, `19/19` Redis, `26/26` WAN, `13/13` C6, `18/18` OpenSSL PQ, `14/14` GKE Tetragon, `380/382` mutants, `2.4M` fuzz) and now enforces team isolation in v2 (`48/48` M1 tests + 22 `finance`-vs-`support` merge gates).',
+    analogyTitle: 'Architectural guarantee: Kernel + GKE + L7 + Multi-Zone HA + v2 Team Isolation',
     analogyBody:
-      'Linux eBPF `C5`/`C6` (`21/21` bypasses blocked including inbound listeners), rootless `aineb-run` (`14/14`), and GKE Tetragon `1.8.0` (`SIGKILL` exit 137, zero latency overhead) force every agent call through `aineb-gateway`; OpenSSL-interoperable PQ TLS 1.3 + 3-zone Raft/FROST + cross-zone Redis 7 + Coraza WAF + OPA AuthZEN + MCP pinning + Taint/IFC enforce fail-closed containment.',
+      'Linux eBPF `C5`/`C6` (`21/21` blocked), rootless `aineb-run` (`14/14`), and GKE Tetragon `1.8.0` (`SIGKILL` exit 137) force all calls through `aineb-gateway`; PQ TLS + 3-zone Raft/FROST + cross-zone Redis 7 + Coraza WAF + OPA AuthZEN + MCP pinning + Taint/IFC enforce containment; and **v2 Projects** isolate each team’s prefixes, upstreams, approvers, blocks, keys, and audit chain.',
     ctaPrimary: 'Start 01. Containment Fundamentals',
     ctaSecondary: 'Open AINEB Gate Simulator',
   },
@@ -159,12 +159,12 @@ export const OVERVIEW_USE_CASES: OverviewUseCase[] = [
   },
   {
     id: 'healthcare-legal',
-    sector: 'Multi-Region & Regulated Enterprises',
+    sector: 'Multi-Team & Regulated Enterprises (Costorah v2: Projects)',
     easyDescription:
-      'Sign in with Google OIDC, Entra ID, or Okta, start safely in Watch-Only mode, scale across cloud zones behind a load balancer, and roll back signed policy releases in seconds.',
+      'Let Finance, Support, and Engineering each run their own isolated AI project inside one company deployment — with two-person rule reviews, scoped approvers, and a phone-ready Console behind Cloudflare Tunnels.',
     techDescription:
-      'Scale behind GCP ILB (`4,315 req/s`, `0.005%` drain loss) with 3-zone Raft/FROST + cross-zone Redis 7 + US↔Mumbai WAN fencing (`--peer-rtt-ms 300`), wire Google OIDC + SPIRE `1.11`, and publish Prometheus/Grafana traffic telemetry.',
-    exampleRule: 'Multi-zone HA + Google OIDC/SPIRE + Signed Releases',
+      'Run `aineb-projects` (`v2` M1, `48/48` tests) over 3-zone GCP Raft/FROST + ILB (`4,315 req/s`) so teams manage `(project, prefix)` routes with diff-computed `Tightens`/`Loosens`/`High` review, connect-time SSRF checks, per-project audit chains, and company baseline floors.',
+    exampleRule: 'v2 Projects (M1) + Two-Person Diffs + Stricter Baseline',
   },
 ];
 
@@ -212,10 +212,10 @@ export function getOverviewStageData(readingMode: ReadingMode): {
   if (readingMode === 'easy') {
     return {
       metrics: [
-        { id: 'goal', label: 'Phases Built', value: '1 – 22', tone: 'positive' },
+        { id: 'goal', label: 'Phases + v2', value: '1–22 + v2', tone: 'positive' },
         { id: 'cloud', label: 'Cloud Proof', value: '4,315 req/s', tone: 'positive' },
-        { id: 'stop', label: '3-Zone Ack', value: '10 ms', tone: 'positive' },
-        { id: 'console', label: 'Console UI', value: '14 Screens', tone: 'positive' },
+        { id: 'v2m1', label: 'v2 M1 Pass', value: '48 / 48', tone: 'positive' },
+        { id: 'console', label: 'Console UI', value: '14 + 9 v2', tone: 'positive' },
       ],
       nodes: [
         {
@@ -283,9 +283,9 @@ export function getOverviewStageData(readingMode: ReadingMode): {
 
   return {
     metrics: [
-      { id: 'ph', label: 'Phases Built', value: 'Phases 1–22', tone: 'positive' },
+      { id: 'ph', label: 'Phases + v2', value: '1–22 + v2', tone: 'positive' },
       { id: 'ilb', label: '2-GW GCP ILB', value: '4,315 req/s', tone: 'positive' },
-      { id: 'wan', label: 'Multi-VM / WAN', value: '56/56 · 26/26', tone: 'positive' },
+      { id: 'v2m1', label: 'v2 M1 Pass', value: '48 / 48', tone: 'positive' },
       { id: 'int', label: 'GKE · PQ · OPA', value: '14 · 18 · 14', tone: 'positive' },
     ],
     nodes: [

@@ -130,7 +130,7 @@ export const ConsoleUiView: React.FC<ConsoleUiViewProps> = ({
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
             <div>
               <div className="font-mono-tech text-xs text-[var(--muted)]">
-                Real Product Preview · Redesigned 14-Screen AINEB Console · 7 Captured Live Screens · Light &amp; Dark
+                Real Product Preview · Phone-Ready 14-Screen Console (PR #24–27) · 7 Captured Live Screens · +9 v2 Project Screens
               </div>
               <h1
                 id="console-ui-heading"
@@ -140,8 +140,8 @@ export const ConsoleUiView: React.FC<ConsoleUiViewProps> = ({
               </h1>
               <p className="text-sm text-[var(--muted)] mt-1.5 max-w-3xl leading-relaxed">
                 {readingMode === 'easy'
-                  ? 'See what the real Costorah AINEB web dashboard looks like when running on a live gateway — watch agent decisions in real time, spot unconfined tools on laptops, pause misbehaving agents in one click, and approve money-moving requests. Phase 21 expanded this UI to 14 full screens including Traffic, Map, Audit log, Grants, Releases, and Attacks.'
-                  : 'Actual captured screens from the live AINEB Console wired to the /v1/ Management API (gw-trial) — covering SSE Live feeds, SPIFFE fleet taint posture, aineb-hostd / aineb-discover confinement, Ed25519 step-up approvals, and Light/Dark themes. Phase 21–22 expanded the Console to 14 screens (adding Traffic/Grafana, Topology Map, Audit log CSV/JSON export, Grants, Releases, and Attacks) with live Google OIDC SSO.'}
+                  ? 'See what the real Costorah AINEB web dashboard looks like on a live gateway — watch decisions in real time, spot unconfined tools on laptops, pause misbehaving agents in one click, and approve money-moving requests. Recent updates added unified /login, Cloudflare Tunnel cookie protection, and zero-sideways-scroll phone layouts — with 9 project-scoped Costorah v2 screens coming in Milestone M5.'
+                  : 'Actual captured screens from the live AINEB Console wired to the /v1/ Management API (gw-trial) — covering SSE Live feeds, SPIFFE fleet taint posture, aineb-hostd confinement, Ed25519 step-up approvals, and Light/Dark themes. PRs #24–#28 added Cloudflare Pages public pages, unified /login, Cloudflare Tunnel Secure-cookie hardening, and phone-responsive zero-overflow layouts; v2 Milestone M5 adds 9 project-scoped screens (#/p/finance/live).'}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-auto shrink-0">
@@ -446,6 +446,106 @@ export const ConsoleUiView: React.FC<ConsoleUiViewProps> = ({
                 </article>
               );
             })}
+          </div>
+        </section>
+
+        {/* Costorah v2: 9 Project-Scoped Console Screens (Design §10 · Milestone M5) */}
+        <section
+          aria-labelledby="console-v2-screens-heading"
+          className="pt-8 border-t border-[var(--line)]"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <div className="font-mono-tech text-[11px] font-semibold text-[var(--muted)]">
+                Next Up · Costorah v2: Projects (Design §10 · Milestone M5 · Phone-Ready)
+              </div>
+              <h2
+                id="console-v2-screens-heading"
+                className="font-display text-2xl font-extrabold tracking-tight text-[var(--ink)] mt-1"
+              >
+                9 Project-Scoped Console Screens in v2
+              </h2>
+              <p className="mt-1 text-sm text-[var(--muted)] max-w-3xl">
+                {readingMode === 'easy'
+                  ? 'In Costorah v2, every team only sees its own projects. Every screen below inherits the phone-friendly zero-sideways-scroll fixes and keeps the active project right in the web address (#/p/finance/live).'
+                  : 'Backed by the M1 aineb-projects service (/v1/projects, 48/48 pass on v2) with 404 concealment for non-members, hidden request bodies for members by default, and top-bar phone truncation from mobile-and-login.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenLesson('v2-projects-roles-flows')}
+              className="tactile-btn inline-flex items-center gap-2 rounded-lg bg-[var(--green)] px-3.5 py-2 font-mono-tech text-xs font-bold text-[var(--ink)] whitespace-nowrap shrink-0 self-start sm:self-auto cursor-pointer"
+            >
+              <span>Read 10. Costorah v2: Projects</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="mt-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {[
+              {
+                name: 'Project switcher (top bar)',
+                who: 'Everyone (Company admins get "All projects")',
+                detail: 'Persists selection in URL (#/p/finance/live) so links stay project-scoped; truncates cleanly on phones.',
+              },
+              {
+                name: 'Projects & Request form',
+                who: 'Everyone signed in',
+                detail: 'Lists your projects plus Request a project (name, purpose, unique agent_prefix, owner, up to 2 admins).',
+              },
+              {
+                name: 'Project requests',
+                who: 'Company admin',
+                detail: 'Pre-approval overlap & IdP checks, plus Approve (creates empty closed project) or Reject with reason.',
+              },
+              {
+                name: 'Project overview',
+                who: 'Project roles',
+                detail: 'Today’s Overview screen scoped strictly to the active project’s decisions, gateways, and held actions.',
+              },
+              {
+                name: 'Live, Agents, People, Approvals, Audit',
+                who: 'Project roles',
+                detail: 'Today’s operational screens scoped per project; request bodies hidden from Members unless owner opts in.',
+              },
+              {
+                name: 'Routes & rules (Diff + Risk)',
+                who: 'Project roles (edit: Project admins)',
+                detail: 'Live routes, Propose a change with side-by-side diff, computed Tightens/Loosens/High badge, watch-only counts, Enforce & Rollback.',
+              },
+              {
+                name: 'People (settings)',
+                who: 'Owner, Company admin',
+                detail: 'Manage members, approvers, and admins ("2 of 2 admins"); add by verified email or IdP group.',
+              },
+              {
+                name: 'Project API Keys',
+                who: 'Owner, Project admin',
+                detail: 'Create aineb_pk_<id>_<secret> keys (shown once, SHA-256 stored, read/propose only, ≤90 days) and revoke.',
+              },
+              {
+                name: 'Company Baseline',
+                who: 'Everyone reads · Company admin edits',
+                detail: 'Company-wide security floor (money/irreversible step-up, 300 s max pass, allowed upstreams, fail-closed) projects can never loosen.',
+              },
+            ].map((item) => (
+              <div
+                key={item.name}
+                className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4 flex flex-col justify-between gap-2"
+              >
+                <div>
+                  <div className="font-mono-tech text-[11px] font-semibold text-[var(--muted)]">
+                    {item.who}
+                  </div>
+                  <h3 className="font-display text-[15px] font-bold text-[var(--ink)] mt-1">
+                    {item.name}
+                  </h3>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--ink-2)]">
+                    {item.detail}
+                  </p>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
       </div>

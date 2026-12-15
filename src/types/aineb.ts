@@ -147,8 +147,37 @@ export type DenyReason =
   | 'OpaAuthzenUnavailable'
   | 'EnvoyMergeSlashesBadPop'
   | 'UnknownRoute404'
+  | 'NoProject'
+  | 'ProjectArchived'
+  | 'PrivateUpstreamSsrf'
+  | 'CrossProjectApproverDenied'
+  | 'ProjectReleaseScopeViolation'
   | 'ApprovalInvalid'
   | 'RiskClosed';
+
+export type ProjectIsolationState =
+  | 'active_finance'
+  | 'no_project'
+  | 'project_archived'
+  | 'private_upstream_rebinding'
+  | 'cross_project_approver'
+  | 'project_release_scope_violation';
+
+export type V2Role = 'CompanyAdmin' | 'Owner' | 'ProjectAdmin' | 'Approver' | 'Member';
+export type V2Risk = 'Tightens' | 'Loosens' | 'High';
+export type V2RouteDecision = 'Allow' | 'NeedsApproval' | 'Deny';
+export type V2WafMode = 'Off' | 'Monitor' | 'Enforce';
+
+export interface V2ProjectRoute {
+  prefix: string;
+  methods: string[];
+  effect: ActionEffect;
+  upstream: string;
+  rule: V2RouteDecision;
+  responseUntrusted: boolean;
+  waf: V2WafMode;
+  ratePerAgent: number;
+}
 
 export type HttpAttackKind =
   | 'none'
@@ -217,6 +246,7 @@ export interface GateSimulationInput {
   mcpState: McpPolicyState;
   policyEngine?: PolicyEngineState;
   promptGuard?: PromptGuardState;
+  projectIsolation?: ProjectIsolationState; // Costorah v2: Projects gateway isolation
   watchOnlyRollout: boolean; // Phase 19: identity enforced, policy logs would_deny/would_hold
   routeKnown: boolean; // false -> 404 default-deny route table
   untrustedSeen: boolean;
@@ -234,6 +264,7 @@ export interface ActionReceiptPreview {
   domain: string;
   seq: number;
   prevHash: string;
+  projectId?: string;
   spiffeId: string;
   humanDelegator: string;
   decision: GateDecision;

@@ -57,7 +57,37 @@ export interface RoadmapFeatureRow {
   status: string;
 }
 
+export interface V2MilestoneRow {
+  id: string;
+  scope: string;
+  doneWhen: string;
+  status: 'DONE' | 'PLANNED';
+}
+
+export interface V2OpenQuestion {
+  number: string;
+  topic: string;
+  question: string;
+  currentDefault: string;
+}
+
 export const VERIFIED_EVIDENCE_SUITES: EvidenceSuiteRow[] = [
+  {
+    phase: 'v2 (M1 · `v2` branch)',
+    artifact: 'aineb-projects + projects.rs + results/v2_projects_results.json',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Costorah v2 Milestone M1 (`9c2219f5`): 5 roles & permission matrix, diff-computed `route_risk`/`can_apply`, strict non-overlapping `agent_prefix`, full `inet_aton` + IPv6/NAT64 SSRF upstream check, `/v1/projects` API, hash-chained `projects.log`, and `aineb_pk_` keys',
+    verifiedNumbers: '`48 / 48` PASS (`cargo test --lib projects::` design tests 1–5 + `cargo test --test v2_projects` tests 16, 18–21, full change flow, stale detection, rollback, upstreams, keys & tampered log refusal)',
+    caveat: 'Control side only (branch `v2`); Test 17 (bodies in events) + gateway tests 6–15 & Playwright E2E test 22 arrive across Milestones M2–M7 before merging `v2` into `main`.',
+  },
+  {
+    phase: 'Main (PR #24–29)',
+    artifact: 'Public site + Cloudflare Tunnel hardening + Mobile Console + v2 Spec',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Cloudflare-ready public site (`How it works`, `Follow a request`, `Deploy`, `Docs`), unified `/login`, Console behind Cloudflare Tunnel (password sign-in disabled + `Secure` cookies from metadata), zero-sideways-scroll phone Console (`2171870d`), and approved `docs/design/v2-projects.md` (`d5830263`)',
+    verifiedNumbers: 'PRs `#24`–`#29` merged cleanly to `main` (2026-12-11); Console top bar truncates without horizontal overflow on phone viewports',
+    caveat: '9 new v2 project-scoped Console screens (Design §10) inherit these phone layout rules in Milestone M5.',
+  },
   {
     phase: 'Phase 22 (GCP)',
     artifact: '3-Zone HA + Redis + WAN + GCP ILB + Rolling Upgrade',
@@ -482,6 +512,90 @@ export const PRIORITIZED_ROADMAP: RoadmapFeatureRow[] = [
   },
 ];
 
+export const V2_MILESTONES: V2MilestoneRow[] = [
+  {
+    id: 'M1',
+    scope: '`projects` module (`projects.rs`) + `aineb-projects` Rust service (`projects_svc.rs`, `/v1/projects`, hash-chained `projects.log`, `aineb_pk_` keys)',
+    doneWhen: 'Tests 1–5, 16, and 18–21 pass (`48/48` verified in `results/v2_projects_results.json`, commit `9c2219f5`).',
+    status: 'DONE',
+  },
+  {
+    id: 'M2',
+    scope: 'Gateway isolation: `(project, prefix)` table, per-route upstreams, connect-time SSRF/DNS-rebinding check, company baseline, scoped approvers/blocks/rate limits, project release key, hidden member bodies',
+    doneWhen: 'Gateway integration tests 6–13, 15, and 17 pass.',
+    status: 'PLANNED',
+  },
+  {
+    id: 'M3',
+    scope: 'Audit per-project hash chains + signed checkpoints anchored into a company chain (versioned record encoding)',
+    doneWhen: 'Test 14 passes (independent `finance` export verifies cleanly) and old v1 logs keep verifying.',
+    status: 'PLANNED',
+  },
+  {
+    id: 'M4',
+    scope: 'Identity service (`aineb-idsvc`) project-scoped grants + OAuth/DPoP platform agent project mapping',
+    doneWhen: 'Passes are only issued under an `agent_prefix` of a project the human holds a grant in.',
+    status: 'PLANNED',
+  },
+  {
+    id: 'M5',
+    scope: '9 project-scoped Console screens (`#/p/finance/live` switcher, Projects & Requests, Routes + Diff Risk, People, Keys, Baseline)',
+    doneWhen: 'Test 22 Playwright end-to-end flow passes on both desktop and phone viewports.',
+    status: 'PLANNED',
+  },
+  {
+    id: 'M6',
+    scope: 'Zero-disruption upgrade path (`gateway.json` -> project `default`) + production cross-project canary attack round',
+    doneWhen: 'An upgraded v1 trial behaves identically until a second project is created, and cross-project attack round alerts on any leak.',
+    status: 'PLANNED',
+  },
+  {
+    id: 'M7',
+    scope: 'Google Cloud lab: `finance` + `support` across two gateways, fault soak, and live cross-project attack runner',
+    doneWhen: 'All 22 isolation tests pass on GCP lab, results committed, and branch `v2` merges into `main`.',
+    status: 'PLANNED',
+  },
+];
+
+export const V2_OPEN_QUESTIONS: V2OpenQuestion[] = [
+  {
+    number: 'Q1',
+    topic: 'Naming',
+    question: 'Call the isolation unit "project" or "workspace"?',
+    currentDefault: 'project',
+  },
+  {
+    number: 'Q2',
+    topic: 'Agent ID Convention',
+    question: 'Require `spiffe://<company>/agent/<project>/…` or let each project pick any non-overlapping prefix?',
+    currentDefault: 'Optional `agent_prefix_root` enforced in M1',
+  },
+  {
+    number: 'Q3',
+    topic: 'Admin Limit',
+    question: 'Keep 2 project admins as a fixed limit, or a company setting with 2 as the default?',
+    currentDefault: 'Configurable `max_admins` 1..=5, default 2',
+  },
+  {
+    number: 'Q4',
+    topic: 'Owner as Project Admin',
+    question: 'May the project owner also hold one of the project admin slots?',
+    currentDefault: 'Yes (owner can also be a project admin)',
+  },
+  {
+    number: 'Q5',
+    topic: 'Shared Routes',
+    question: 'Include company-published shared routes in v2, or defer to a follow-up?',
+    currentDefault: 'Opt-in loosening change per project',
+  },
+  {
+    number: 'Q6',
+    topic: 'Explicit `project` Token Claim',
+    question: 'Plan a new token version with an explicit `project` claim now, or keep prefix mapping until customers need more?',
+    currentDefault: 'Phase 1 uses zero token change (`agent_prefix`)',
+  },
+];
+
 export function generateBlueprintMarkdown(): string {
   const evidenceLines = VERIFIED_EVIDENCE_SUITES.map(
     (s) =>
@@ -505,9 +619,13 @@ export function generateBlueprintMarkdown(): string {
       `| ${r.priority} | ${r.feature} | ${r.whyItBeatsBivalve} | ${r.effort} | ${r.status} |`
   ).join('\n');
 
-  return `# Costorah AINEB — Engineering Evidence & Architecture Spec (Phases 1–22)
+  const v2MilestoneLines = V2_MILESTONES.map(
+    (m) => `| ${m.id} | **${m.status}** | ${m.scope} | ${m.doneWhen} |`
+  ).join('\n');
 
-> **Core Thesis**: Bivalve asks *"what is the agent reading?"* (probabilistic detection). Costorah AINEB enforces *"where can the agent go and what effects can it trigger?"* — proven across Phases 1–22 on separate GCP multi-zone VMs (\`4,315 req/s\` ILB, \`56/56\` Raft+FROST, \`26/26\` US↔Mumbai WAN), dual-stack Kernel \`C6\` + GKE Tetragon \`1.8.0\`, OpenSSL \`3.5.10\` PQ interop, live Google OIDC + SPIRE, OPA \`v1.23.2\` AuthZEN, Envoy \`1.31.0\`, Meta Llama Prompt Guard 2, signed releases, \`aineb-hostd\`, and the 14-screen Console.
+  return `# Costorah AINEB — Engineering Evidence & Architecture Spec (Phases 1–22 + Costorah v2 Projects M1)
+
+> **Core Thesis**: Bivalve asks *"what is the agent reading?"* (probabilistic detection). Costorah AINEB enforces *"where can the agent go and what effects can it trigger?"* — proven across Phases 1–22 on separate GCP multi-zone VMs (\`4,315 req/s\` ILB, \`56/56\` Raft+FROST, \`26/26\` US↔Mumbai WAN), dual-stack Kernel \`C6\` + GKE Tetragon \`1.8.0\`, OpenSSL \`3.5.10\` PQ interop, live Google OIDC + SPIRE, OPA \`v1.23.2\` AuthZEN, Envoy \`1.31.0\`, Meta Llama Prompt Guard 2, Cloudflare-Tunnel & phone-hardened 14-screen Console (\`PR #24–28\`), and **Costorah v2: Projects** (\`aineb-projects\` M1 built on branch \`v2\`, \`48/48\` tests).
 
 ## 1. Evidence-Based Improvement Plan (IMP-01 to IMP-06)
 
@@ -518,26 +636,33 @@ ${impLines}
 ### Three Rules to Keep It Honest
 ${rulesLines}
 
-## 2. Verified Evidence Matrix (Phases 7–22)
+## 2. Verified Evidence Matrix (Phases 7–22 + v2 M1)
 
 | Phase | Artifact | Evidence Class | Verified Measurements | Caveat |
 |---|---|---|---|---|
 ${evidenceLines}
 
-## 3. What Is Still Open / Remaining Items (After Phase 22)
+## 3. Costorah v2: Projects Milestones (Branch \`v2\` · 22 Isolation Tests)
+
+| Milestone | Status | Scope | Done When |
+|---|---|---|---|
+${v2MilestoneLines}
+
+## 4. What Is Still Open / Remaining Items (After Phase 22 & v2 M1)
 
 ${notProvenLines}
 
-## 4. Prioritized Roadmap Beyond Bivalve (P0 / P1 / P2)
+## 5. Prioritized Roadmap Beyond Bivalve (P0 / P1 / P2)
 
 | Priority | Feature | Why It Beats Bivalve | Effort | Status |
 |---|---|---|---|---|
 ${roadmapLines}
 
-## 5. Reproducible Verification Commands
+## 6. Reproducible Verification Commands
 - \`bash research/evidence/reproduce.sh\` — runs Phases 7–17 core suites and verifies \`SHA256SUMS\`.
 - \`bash research/evidence/reproduce.sh --multihost\` — runs Phase 17 7-host Linux \`br0\` netns lab (\`14/14\`, 300 s soak).
 - \`bash research/evidence/reproduce.sh --mutants\` — runs \`376/378\` mutation sweep (\`380/382\` with \`4/4\` kernel IPv6).
-- \`cd aineb/deploy/compose && ./trial.sh up\` — launches local Docker Compose stack + 14-screen Console, \`aineb-hostd\`, \`aineb-attack\`, and Grafana telemetry.
+- \`cargo test --lib projects:: && cargo test --test v2_projects\` (on branch \`v2\`) — runs Costorah v2 M1 suite (\`48/48\` PASS).
+- \`cd aineb/deploy/compose && ./trial.sh up\` — launches local Docker Compose stack + phone-ready 14-screen Console, \`aineb-hostd\`, \`aineb-attack\`, and Grafana telemetry.
 `;
 }

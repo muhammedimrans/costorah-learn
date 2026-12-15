@@ -128,7 +128,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   onClick={onOpenEvidence}
                   className="font-mono-tech text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] underline underline-offset-4 px-1 py-1.5 whitespace-nowrap cursor-pointer"
                 >
-                  Inspect Phases 7–22 evidence
+                  Inspect Phases 7–22 & v2 evidence
                 </button>
               </div>
             </div>
@@ -196,7 +196,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </h2>
             </div>
             <span className="font-mono-tech text-xs text-[var(--muted)]">
-              6 threat classes · verified across Phases 1–22
+              6 threat classes · Phases 1–22 + Costorah v2 Projects
             </span>
           </div>
 
@@ -314,7 +314,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 id="overview-path-heading"
                 className="font-display text-2xl font-bold text-[var(--ink)] mt-1"
               >
-                Explore the 01–09 architecture modules
+                Explore the 01–10 architecture modules
               </h2>
             </div>
             <span className="font-mono-tech text-xs text-[var(--muted)]">

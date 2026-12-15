@@ -73,6 +73,12 @@ export const EASY_MODULE_SUMMARIES: Record<
     techBlurb:
       'Phase 20–22: Releases (21/21), hostd+attack (26/26), Traffic/Grafana/14-screen Console (17/17), GCP 3-zone Raft/FROST (56/56), Redis (19/19), WAN (26/26), ILB 4,315 req/s + drain, C6 ingress (13/13), OpenSSL 3.5 PQ (18/18), GKE Tetragon (14/14), Google+SPIRE (8/8), OPA (14/14), Envoy (13/13), Prompt Guard 2 (9/9).',
   },
+  'v2-projects-isolation': {
+    easyBlurb:
+      'Giving every team in your company its own locked project space with two-person rule checks, private approvers, phone-ready Console screens, and the new M1 projects service.',
+    techBlurb:
+      'Costorah v2: Projects (PR #29 + M1 9c2219f5, 48/48 pass): 5 roles, computed Tightens/Loosens/High diff risk, aineb-projects hash-chained service, gateway (project, prefix) isolation, connect-time SSRF guard, per-project audit chains, 22 isolation tests & M1–M7 roadmap.',
+  },
 };
 
 export const EASY_LESSONS: Record<string, EasyLessonContent> = {
@@ -1058,6 +1064,76 @@ export const EASY_LESSONS: Record<string, EasyLessonContent> = {
       },
     },
   },
+  'v2-projects-roles-flows': {
+    subtitle:
+      'Splitting one shared company gateway into separate, locked team projects with clear roles, two-person safety checks, and mobile-friendly Console screens.',
+    objectives: [
+      'Meet the 5 simple roles in Costorah v2 and understand why the person writing rules cannot automatically approve payments',
+      'See how a team requests a project and why loosening any safety rule always requires a second pair of eyes',
+      'Review the latest public website, Cloudflare Tunnel security, and phone-friendly Console upgrades',
+    ],
+    steps: {
+      1: {
+        heading: 'Every team gets its own locked room inside the same building',
+        analogyTitle: 'Separate bank branches sharing one head office',
+        analogy:
+          'Earlier, every team shared one giant bulletin board of rules and approvals. In v2, Finance and Support each get their own locked suite — Finance can manage its own AI tools without ever seeing or touching Support’s.',
+        paragraphs: [
+          'Costorah v2 adds **Projects** inside one company’s deployment. Each project has its own AI agents, allowed web tools, approvers, and activity logs. People only see the projects they belong to.',
+          'Five clear roles keep power balanced: a **Company Admin** approves new projects and sets company-wide safety floors; a **Project Owner** manages team membership; **1–2 Project Admins** configure routes; **Approvers** sign off on held actions using their own phone key (scoped to one project); and **Members** view dashboards without seeing private request bodies by default.',
+        ],
+        takeaway:
+          'New projects always start empty and locked closed, and writing rules stays strictly separate from approving payments.',
+      },
+      2: {
+        heading: 'Automatic risk checks, two-person approval & phone-ready screens',
+        analogyTitle: 'Two keys to open the safe, one key to lock it tighter',
+        analogy:
+          'Anyone on the team can lock a door tighter right away, but unlocking a door or adding a money transfer always requires a second person to verify the exact change — no one can approve their own loosening edit.',
+        paragraphs: [
+          'Whenever a project admin proposes a rule edit, Costorah automatically inspects the actual difference and labels it **Tightens** (applies immediately), **Loosens** (needs the other project admin or a company admin), or **High** (money, permanent actions, new server addresses, or showing request bodies to members — always needs a company admin). Loosening changes run in **watch-only** mode first before enforcing as a signed release.',
+          'Meanwhile, recent `main` updates launched the public Costorah website (`How it works`, `Follow a request`, `Deploy`, `Docs`), unified `/login`, hardened Console cookies behind Cloudflare Tunnels, and redesigned screens to fit phones with zero sideways scrolling.',
+        ],
+        takeaway:
+          'Risk is computed automatically from the real change, self-approval of weaker rules is impossible, and every screen fits on a phone.',
+      },
+    },
+  },
+  'v2-projects-gateway-isolation': {
+    subtitle:
+      'How the gateway itself guarantees teams can never cross into each other — plus the newly built M1 projects service (48/48 tests) and 22 isolation proof checks.',
+    objectives: [
+      'Understand how the gateway enforces project walls on its own even if the control dashboard ever had a bug',
+      'See what is already built and passing in Milestone M1 (`aineb-projects`, 48/48 tests) on branch `v2`',
+      'Follow the 22 Finance-vs-Support isolation proof tests and the M1–M7 roadmap before merging to `main`',
+    ],
+    steps: {
+      1: {
+        heading: 'The gateway itself enforces the walls between teams',
+        analogyTitle: 'Keycards stamped with your floor number',
+        analogy:
+          'Even if a receptionist made a mistake, the elevator still checks the floor prefix printed on your badge. A Finance badge can only open Finance routes and only accepts Finance approvers.',
+        paragraphs: [
+          'Without changing today’s badge format, each project owns a unique agent name prefix (like `spiffe://acme/agent/finance/`). The gateway checks the badge’s project first (unmatched agents get **`NoProject`**) and searches only that project’s route table — so Finance and Support can both have `/pay` pointing to totally different servers.',
+          'To stop clever attacks, the gateway also re-checks server IP addresses **at the exact moment it connects** (blocking DNS rebinding tricks that try to reach internal cloud metadata `169.254.169.254`), enforces the company baseline ("stricter always wins"), scopes approvers and blocks per project, and gives each project its own verifiable audit chain.',
+        ],
+        takeaway:
+          'Isolation lives directly inside the gateway — one team can never call, approve, block, or read another team’s data.',
+      },
+      2: {
+        heading: 'Milestone M1 is built (48/48 tests) and M2–M7 prove full isolation',
+        analogyTitle: 'Testing every locked door between Finance and Support before opening day',
+        analogy:
+          'Before merging v2 into `main`, Costorah runs 22 deliberate cross-team break-in tests between a sample Finance project and Support project — plus an automatic production canary that keeps checking forever.',
+        paragraphs: [
+          '**Milestone M1 (`aineb-projects`) is already built and passing 48/48 tests on branch `v2`**. It stores every project, member, change request, and automation key (`aineb_pk_...`, read/propose only, max 90 days) in a tamper-evident SHA-256 chained log that refuses to start if edited. Non-members always get **`404`** (not `403`) so outsiders cannot even guess which projects exist.',
+          'Existing companies upgrade smoothly: today’s configuration automatically becomes project **`default`** with zero downtime until a second project is created. Milestones **M2–M7** wire gateway isolation, per-project audit chains, identity grants, the 9 new Console screens, and a Google Cloud soak test before merging `v2` to `main`.',
+        ],
+        takeaway:
+          'M1 is verified at 48/48 tests on `v2`, non-members see 404, and all 22 isolation tests must pass on Google Cloud before `v2` merges.',
+      },
+    },
+  },
 };
 
 export function getEasyLabExplanation(result: GateSimulationResult): {
@@ -1095,6 +1171,13 @@ export function getEasyLabExplanation(result: GateSimulationResult): {
   }
 
   if (result.decision === 'StepUp') {
+    if (result.denyReason === 'CrossProjectApproverDenied') {
+      return {
+        headline: 'Rejected wrong-team approver — payment stays held (Costorah v2 Test 9)',
+        plainEnglish:
+          'In Costorah v2, each approver’s phone key belongs to exactly one project. A Support approver tried to sign off on a Finance payment — the gateway refused the cross-project signature and kept the payment safely held.',
+      };
+    }
     return {
       headline: 'Held in Approvals Inbox — a real human must sign off on this exact action',
       plainEnglish:
@@ -1103,6 +1186,30 @@ export function getEasyLabExplanation(result: GateSimulationResult): {
   }
 
   switch (result.denyReason) {
+    case 'NoProject':
+      return {
+        headline: 'Blocked unassigned AI agent — matches no project prefix (Costorah v2 Test 8)',
+        plainEnglish:
+          'In Costorah v2, every AI agent must live under one active project’s unique prefix (such as `spiffe://acme/agent/finance/`). Because this agent did not match any project, the gateway refused it immediately with `NoProject`.',
+      };
+    case 'ProjectArchived':
+      return {
+        headline: 'Stopped by Project Archive — all Finance agents paused (Costorah v2 Test 15)',
+        plainEnglish:
+          'This project was archived by its owner and a company admin. Archiving instantly stops every agent in that project while keeping its audit log intact and leaving other projects (like Support) running untouched.',
+      };
+    case 'PrivateUpstreamSsrf':
+      return {
+        headline: 'Blocked sneaky DNS rebinding toward internal cloud metadata (Costorah v2 Test 13)',
+        plainEnglish:
+          'The destination address looked public when saved, then switched to internal cloud metadata (`169.254.169.254`) right before connecting. Costorah v2 re-checks the resolved IP at connect time and slammed the door shut.',
+      };
+    case 'ProjectReleaseScopeViolation':
+      return {
+        headline: 'Rejected tampered project release — touched another project or baseline (Costorah v2 Test 11)',
+        plainEnglish:
+          'A project release key is only trusted for its own team’s settings. Because this signed bundle tried to edit another team’s routes or weaken the company baseline, the gateway rejected the entire release.',
+      };
     case 'PqHybridRequired':
       return {
         headline: 'Slammed the door — post-quantum hybrid TLS (X25519MLKEM768) is required',

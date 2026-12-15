@@ -7,6 +7,8 @@ import {
   IMP_VERDICTS,
   NOT_PROVEN_ITEMS,
   PRIORITIZED_ROADMAP,
+  V2_MILESTONES,
+  V2_OPEN_QUESTIONS,
   VERIFIED_EVIDENCE_SUITES,
   VISUAL_TOKENS,
   generateBlueprintMarkdown,
@@ -50,9 +52,9 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
   };
 
   const tabs: Array<{ id: BlueprintTab; label: string }> = [
-    { id: 'evidence', label: '01. Verified Evidence (Phases 7–22)' },
+    { id: 'evidence', label: '01. Verified Evidence (Phases 7–22 + v2)' },
     { id: 'mapping', label: '02. Bivalve vs. AINEB & Sitemap' },
-    { id: 'roadmap', label: '03. P0–P2 Roadmap & Spec' },
+    { id: 'roadmap', label: '03. v2 Projects (M1–M7) & P0–P2 Roadmap' },
     { id: 'visual', label: '04. Drafting-Paper System' },
   ];
 
@@ -63,13 +65,15 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
           <div>
             <div className="font-mono-tech text-xs text-[var(--muted)]">
-              Engineering Audit · Repo: muhammedimrans/Costorah_AINEB (Phases 1–22 · Commit 6baff98)
+              Engineering Audit · Repo: muhammedimrans/Costorah_AINEB (Phases 1–22 + PR #24–29 + v2 M1 9c2219f5)
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ink)] mt-1 text-balance">
               Costorah AINEB Evidence Matrix &amp; Architecture Spec
             </h1>
             <p className="text-sm text-[var(--muted)] mt-1 max-w-3xl">
-              Every verified Phases 7–22 measurement — now including real multi-zone GCP VMs (4,315 req/s ILB, 56/56 Raft+FROST, 26/26 WAN), dual-stack Kernel C6, GKE Tetragon 1.8.0, OpenSSL 3.5.10 PQ interop, Google OIDC + SPIRE, OPA AuthZEN, Envoy 1.31.0, Meta Llama Prompt Guard 2, 14-screen Console, and remaining open items.
+              {renderInlineRichText(
+                'Every verified Phases 7–22 measurement plus **Costorah v2: Projects** (`aineb-projects` M1 built on branch `v2`, 48/48 tests), real multi-zone GCP VMs (4,315 req/s ILB, 56/56 Raft+FROST, 26/26 WAN), Kernel C6, GKE Tetragon 1.8.0, OpenSSL 3.5.10 PQ, Google+SPIRE, OPA AuthZEN, Envoy 1.31.0, Meta Llama Prompt Guard 2, Cloudflare-Tunnel & phone-ready Console, and remaining open items.'
+              )}
             </p>
           </div>
 
@@ -407,9 +411,87 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
           </div>
         )}
 
-        {/* TAB 3: P0-P2 Roadmap & Evaluation Plan */}
+        {/* TAB 3: Costorah v2 Projects (M1–M7) & P0-P2 Roadmap */}
         {activeTab === 'roadmap' && (
           <div className="mt-6 space-y-6 animate-value-in">
+            {/* Costorah v2: Projects Milestones (M1–M7) */}
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4 overflow-x-auto">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-3">
+                <div>
+                  <div className="font-mono-tech text-[11px] font-semibold text-[var(--muted)]">
+                    Active Feature Direction · Branch v2 · Approved Design (docs/design/v2-projects.md)
+                  </div>
+                  <h2 className="font-display text-lg font-bold text-[var(--ink)] mt-0.5">
+                    Costorah v2: Projects Milestones (M1 Built 48/48 · 22 Merge Isolation Tests)
+                  </h2>
+                </div>
+                <span className="font-mono-tech text-[11px] font-bold text-[var(--green-3)] shrink-0">
+                  M1 DONE (9c2219f5) · M2–M7 Next
+                </span>
+              </div>
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--line)] font-mono-tech text-[var(--muted)]">
+                    <th className="py-2.5 pr-3">Milestone</th>
+                    <th className="py-2.5 pr-3">Status</th>
+                    <th className="py-2.5 pr-3">Engineering Scope</th>
+                    <th className="py-2.5">Done When</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--line-soft)]">
+                  {V2_MILESTONES.map((m) => (
+                    <tr key={m.id}>
+                      <td className="py-3 pr-3 align-top font-mono-tech font-bold text-[var(--ink)] whitespace-nowrap">
+                        {m.id}
+                      </td>
+                      <td className="py-3 pr-3 align-top whitespace-nowrap">
+                        <span
+                          className={`font-mono-tech text-[11px] font-bold ${
+                            m.status === 'DONE'
+                              ? 'text-[var(--green-3)]'
+                              : 'text-[var(--muted)]'
+                          }`}
+                        >
+                          {m.status}
+                        </span>
+                      </td>
+                      <td className="py-3 pr-3 align-top text-[var(--ink)] leading-relaxed">
+                        {renderInlineRichText(m.scope)}
+                      </td>
+                      <td className="py-3 align-top text-[var(--ink-2)] leading-relaxed">
+                        {renderInlineRichText(m.doneWhen)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {/* 6 Open Design Questions for Khan */}
+              <div className="mt-4 pt-4 border-t border-[var(--line-soft)]">
+                <div className="font-mono-tech text-[11px] font-bold text-[var(--ink)] mb-2.5">
+                  Costorah v2 Open Questions (Using Design Defaults Until Decided)
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {V2_OPEN_QUESTIONS.map((q) => (
+                    <div
+                      key={q.number}
+                      className="rounded-lg border border-[var(--line)] bg-[var(--sheet)] p-3"
+                    >
+                      <div className="font-mono-tech text-[11px] font-bold text-[var(--ink)]">
+                        {q.number} · {q.topic}
+                      </div>
+                      <p className="text-xs text-[var(--ink-2)] mt-1 leading-snug">
+                        {renderInlineRichText(q.question)}
+                      </p>
+                      <div className="mt-1.5 font-mono-tech text-[10.5px] text-[var(--muted)]">
+                        Default: {renderInlineRichText(q.currentDefault)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
             <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-elevated)] p-4 overflow-x-auto">
               <h2 className="font-display text-lg font-bold text-[var(--ink)] mb-3">
                 Prioritized Features Beyond Bivalve (P0 / P1 / P2)

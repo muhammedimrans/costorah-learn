@@ -14,6 +14,7 @@ import type {
   McpPolicyState,
   NonceStatus,
   PolicyEngineState,
+  ProjectIsolationState,
   PromptGuardState,
   ReadingMode,
   RevocationAxis,
@@ -58,6 +59,7 @@ const DEFAULT_INPUT: GateSimulationInput = {
   frontProxy: 'envoy_per_agent',
   policyEngine: 'opa_authzen_ok',
   promptGuard: 'clean',
+  projectIsolation: 'active_finance',
   watchOnlyRollout: false,
   routeKnown: true,
   untrustedSeen: false,
@@ -254,6 +256,34 @@ const PRESETS: ScenarioPreset[] = [
       approval: 'none',
     },
   },
+  {
+    id: 'v2-no-project',
+    label: 'v2 NoProject Prefix',
+    note: 'Costorah v2 Test 8: Agent SPIFFE ID matches no project agent_prefix -> 403 NoProject',
+    patch: {
+      ...DEFAULT_INPUT,
+      projectIsolation: 'no_project',
+    },
+  },
+  {
+    id: 'v2-dns-rebinding',
+    label: 'v2 DNS Rebinding SSRF',
+    note: 'Costorah v2 Test 13: Hostname re-binds to 169.254.169.254 at connect time -> 403 PrivateUpstreamSsrf',
+    patch: {
+      ...DEFAULT_INPUT,
+      projectIsolation: 'private_upstream_rebinding',
+    },
+  },
+  {
+    id: 'v2-cross-approver',
+    label: 'v2 Cross-Project Approver',
+    note: 'Costorah v2 Test 9: Support approver signs a Finance held payment -> refused, payment stays held',
+    patch: {
+      ...DEFAULT_INPUT,
+      projectIsolation: 'cross_project_approver',
+      effect: 'Money',
+    },
+  },
 ];
 
 export const AinebLabView: React.FC<AinebLabViewProps> = ({
@@ -320,6 +350,10 @@ export const AinebLabView: React.FC<AinebLabViewProps> = ({
       result.denyReason === 'OpaAuthzenDenied' ||
       result.denyReason === 'OpaAuthzenUnavailable' ||
       result.denyReason === 'EnvoyMergeSlashesBadPop' ||
+      result.denyReason === 'NoProject' ||
+      result.denyReason === 'ProjectArchived' ||
+      result.denyReason === 'PrivateUpstreamSsrf' ||
+      result.denyReason === 'ProjectReleaseScopeViolation' ||
       result.denyReason === 'UnknownRoute404';
 
     const gateTone =
@@ -358,23 +392,33 @@ export const AinebLabView: React.FC<AinebLabViewProps> = ({
                             ? 'REDIS 11s LOCK'
                             : input.nonceStatus === 'redis_readonly'
                               ? 'REDIS RO 503'
-                              : input.wafState === 'enforce_block' && !input.watchOnlyRollout
-                                ? 'CORAZA 403'
-                                : input.mcpState === 'rug_pull_changed' && !input.watchOnlyRollout
-                                  ? 'MCP RUG PULL'
-                                  : input.mcpState === 'dlp_secret_leak' && !input.watchOnlyRollout
-                                    ? 'DLP 403'
-                                    : input.policyEngine === 'opa_authzen_deny' && !input.watchOnlyRollout
-                                      ? 'OPA DENY 403'
-                                      : input.policyEngine === 'opa_authzen_down'
-                                        ? 'OPA DOWN 403'
-                                        : input.connectionIdentitySwitched
-                                          ? 'G9 BOUND'
-                                          : !input.routeKnown
-                                            ? '404 DENY'
-                                            : input.watchOnlyRollout
-                                              ? 'WATCH-ONLY'
-                                              : 'Phases 7–22';
+                              : input.projectIsolation === 'no_project'
+                                ? 'v2 NOPROJECT'
+                                : input.projectIsolation === 'project_archived'
+                                  ? 'v2 ARCHIVED'
+                                  : input.projectIsolation === 'private_upstream_rebinding'
+                                    ? 'v2 SSRF 403'
+                                    : input.projectIsolation === 'project_release_scope_violation'
+                                      ? 'v2 BAD RELEASE'
+                                      : input.projectIsolation === 'cross_project_approver'
+                                        ? 'v2 WRONG TEAM'
+                                        : input.wafState === 'enforce_block' && !input.watchOnlyRollout
+                                          ? 'CORAZA 403'
+                                          : input.mcpState === 'rug_pull_changed' && !input.watchOnlyRollout
+                                            ? 'MCP RUG PULL'
+                                            : input.mcpState === 'dlp_secret_leak' && !input.watchOnlyRollout
+                                              ? 'DLP 403'
+                                              : input.policyEngine === 'opa_authzen_deny' && !input.watchOnlyRollout
+                                                ? 'OPA DENY 403'
+                                                : input.policyEngine === 'opa_authzen_down'
+                                                  ? 'OPA DOWN 403'
+                                                  : input.connectionIdentitySwitched
+                                                    ? 'G9 BOUND'
+                                                    : !input.routeKnown
+                                                      ? '404 DENY'
+                                                      : input.watchOnlyRollout
+                                                        ? 'WATCH-ONLY'
+                                                        : 'Ph7–22 + v2';
 
     const agentSublabel =
       input.promptGuard === 'pg2_86m_flagged'
@@ -569,16 +613,31 @@ export const AinebLabView: React.FC<AinebLabViewProps> = ({
       {
         id: 'reason',
         label: 'Deny / Trigger',
-        value:
-          result.canaryDetected
-            ? `Canary:${result.canaryMatchedEncoding}`
-            : result.watchOnlyBypass
-              ? result.watchOnlyBypass
-              : result.denyReason !== 'None'
-                ? result.denyReason
-                : result.lethalTrifectaActive
-                  ? 'Lethal Trifecta'
-                  : 'Clean',
+        value: (() => {
+          if (result.canaryDetected) return `Canary:${result.canaryMatchedEncoding}`;
+          if (result.watchOnlyBypass) return result.watchOnlyBypass;
+          if (result.denyReason !== 'None') {
+            const compactLabels: Partial<Record<typeof result.denyReason, string>> = {
+              PrivateUpstreamSsrf: 'v2 SSRF 403',
+              CrossProjectApproverDenied: 'Wrong Team',
+              ProjectReleaseScopeViolation: 'Release Scope',
+              ProjectArchived: 'v2 Archived',
+              EnvoyMergeSlashesBadPop: 'Envoy BadPop',
+              OpaAuthzenUnavailable: 'OPA Offline',
+              OpaAuthzenDenied: 'OPA Denied',
+              ConnectionIdentitySwitch: 'G9 Switch',
+              RedisRestartBlackout: 'Redis 11s',
+              TlsHandshakeRejected: 'TLS 1.3 Req',
+              HttpSmugglingBlocked: 'HTTP 400/408',
+              BadPopGatewayMismatch: 'T16 BadPop',
+              DelegationSwapped: 'T14 Swapped',
+              McpRugPullBlocked: 'MCP Rug Pull',
+              PlatformTierRejected: 'SaaS CIDR',
+            };
+            return compactLabels[result.denyReason] ?? result.denyReason;
+          }
+          return result.lethalTrifectaActive ? 'Trifecta' : 'Clean';
+        })(),
       },
     ],
     [result]
@@ -602,15 +661,15 @@ export const AinebLabView: React.FC<AinebLabViewProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
           <div>
             <div className="font-mono-tech text-xs text-[var(--muted)]">
-              Interactive Containment Lab · Phases 7–22 aineb-gateway (PQ TLS · Envoy · OPA · Prompt Guard 2 · Raft/Redis)
+              Interactive Containment Lab · Phases 7–22 + Costorah v2 Projects (PQ TLS · Envoy · OPA · Prompt Guard 2 · Project Isolation)
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ink)] mt-1 text-balance">
               Costorah AINEB Security Gate Simulator
             </h1>
             <p className="text-sm text-[var(--muted)] mt-1 max-w-3xl">
               {readingMode === 'easy'
-                ? 'Click any scenario below to test post-quantum encryption, Envoy proxy mistakes, OPA policy rules, Meta Llama Prompt Guard 2 taint, web firewall attacks, MCP tool rug-pulls, Admin Blocks, Watch-Only rollout, or secret leaks — explained in plain English.'
-                : 'Trigger verified Phases 7–22 scenarios — OpenSSL 3.5 PQ TLS (X25519MLKEM768), Envoy 1.31.0 pool/rewrite traps, OPA v1.23.2 AuthZEN PDP, Meta Llama Prompt Guard 2 (86M) fail-safe taint, Coraza CRS v4 WAF, MCP pinning & DLP, SaaS DPoP, Phase 18 /v1/blocks, Watch-Only rollout, cross-zone Redis 7 blackout, and encoded canary leaks.'}
+                ? 'Click any scenario below to test post-quantum encryption, Costorah v2 multi-team project isolation (NoProject, DNS rebinding SSRF, wrong-team approver), Envoy proxy traps, OPA policy rules, Meta Llama Prompt Guard 2, MCP rug-pulls, Admin Blocks, Watch-Only rollout, or secret leaks — explained in plain English.'
+                : 'Trigger verified Phases 7–22 and Costorah v2 Projects scenarios — OpenSSL 3.5 PQ TLS (X25519MLKEM768), v2 agent_prefix & connect-time SSRF/DNS rebinding isolation, Envoy 1.31.0 pool/rewrite traps, OPA v1.23.2 AuthZEN PDP, Meta Llama Prompt Guard 2 (86M), Coraza CRS v4 WAF, MCP pinning & DLP, SaaS DPoP, Phase 18 /v1/blocks, Watch-Only rollout, cross-zone Redis 7 blackout, and encoded canary leaks.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0">
@@ -1280,27 +1339,55 @@ export const AinebLabView: React.FC<AinebLabViewProps> = ({
                 </div>
               </div>
 
-              <div>
-                <label
-                  htmlFor="pg2-select"
-                  className="block font-mono-tech text-[11px] font-semibold text-[var(--muted)] mb-1"
-                >
-                  Phase 22 Meta Llama Prompt Guard 2 (86M Sidecar)
-                </label>
-                <select
-                  id="pg2-select"
-                  value={input.promptGuard ?? 'clean'}
-                  onChange={(e) =>
-                    updateInput({
-                      promptGuard: e.target.value as PromptGuardState,
-                    })
-                  }
-                  className="w-full rounded-lg border border-[var(--line-strong)] bg-[var(--sheet)] px-2.5 py-1.5 font-mono-tech text-xs text-[var(--ink)]"
-                >
-                  <option value="clean">Benign Text (0% FP on 1,241 samples)</option>
-                  <option value="pg2_86m_flagged">Explicit Override Flagged (score 0.956 → Taint)</option>
-                  <option value="pg2_sidecar_down">Sidecar Down / &gt;1.5s Timeout (Fail-Safe Taint)</option>
-                </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="pg2-select"
+                    className="block font-mono-tech text-[11px] font-semibold text-[var(--muted)] mb-1"
+                  >
+                    Phase 22 Meta Llama Prompt Guard 2 (86M)
+                  </label>
+                  <select
+                    id="pg2-select"
+                    value={input.promptGuard ?? 'clean'}
+                    onChange={(e) =>
+                      updateInput({
+                        promptGuard: e.target.value as PromptGuardState,
+                      })
+                    }
+                    className="w-full rounded-lg border border-[var(--line-strong)] bg-[var(--sheet)] px-2.5 py-1.5 font-mono-tech text-xs text-[var(--ink)]"
+                  >
+                    <option value="clean">Benign Text (0% FP on 1,241 samples)</option>
+                    <option value="pg2_86m_flagged">Explicit Override Flagged (0.956 → Taint)</option>
+                    <option value="pg2_sidecar_down">Sidecar Down / &gt;1.5s (Fail-Safe Taint)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="v2-project-select"
+                    className="block font-mono-tech text-[11px] font-semibold text-[var(--muted)] mb-1"
+                  >
+                    Costorah v2: Project Isolation (finance vs support)
+                  </label>
+                  <select
+                    id="v2-project-select"
+                    value={input.projectIsolation ?? 'active_finance'}
+                    onChange={(e) =>
+                      updateInput({
+                        projectIsolation: e.target.value as ProjectIsolationState,
+                      })
+                    }
+                    className="w-full rounded-lg border border-[var(--line-strong)] bg-[var(--sheet)] px-2.5 py-1.5 font-mono-tech text-xs text-[var(--ink)]"
+                  >
+                    <option value="active_finance">Active: finance prefix matched (Pass)</option>
+                    <option value="no_project">NoProject: Unmatched prefix (Test 8 → 403)</option>
+                    <option value="project_archived">Archived: finance stopped (Test 15 → 403)</option>
+                    <option value="private_upstream_rebinding">DNS Rebinding → 169.254.169.254 (Test 13)</option>
+                    <option value="cross_project_approver">Support Approver on Finance Pay (Test 9)</option>
+                    <option value="project_release_scope_violation">Tampered Release Touches Baseline (Test 11)</option>
+                  </select>
+                </div>
               </div>
             </div>
 

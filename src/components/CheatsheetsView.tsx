@@ -5,6 +5,7 @@ import { renderInlineRichText } from './InlineText';
 
 const CATEGORIES: Array<'All' | CheatsheetCard['category']> = [
   'All',
+  'v2 Projects (M1)',
   'Phase 20–22 Cloud & Integrations',
   'Phase 12–19 Platform',
   'Phase 10–11 Gateway',
@@ -41,13 +42,15 @@ export const CheatsheetsView: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
           <div>
             <div className="font-mono-tech text-xs text-[var(--muted)]">
-              Field Reference · Costorah AINEB (Phases 7–22 Verified)
+              Field Reference · Costorah AINEB (Phases 7–22 + v2 Projects M1 Verified)
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ink)] mt-1 text-balance">
-              Cloud HA, Integrations, MCP &amp; Kernel Cheatsheets
+              v2 Projects, Cloud HA, Integrations, MCP &amp; Kernel Cheatsheets
             </h1>
             <p className="text-sm text-[var(--muted)] mt-1 max-w-2xl">
-              Copy-ready Phases 20–22 GCP WAN/ILB, Envoy 1.31, OPA AuthZEN, GKE Tetragon, Kernel C6 &amp; Prompt Guard 2 configs alongside PQ TLS/Raft/WAF/MCP/Console, Redis 7, token/PoP, eBPF, and receipt references.
+              {renderInlineRichText(
+                'Copy-ready Costorah v2 `aineb-projects` (`M1`), Phases 20–22 GCP WAN/ILB, Envoy 1.31, OPA AuthZEN, GKE Tetragon, Kernel C6 & Prompt Guard 2 configs alongside PQ TLS/Raft/WAF/MCP/Console, Redis 7, token/PoP, eBPF, and receipt references.'
+              )}
             </p>
           </div>
 

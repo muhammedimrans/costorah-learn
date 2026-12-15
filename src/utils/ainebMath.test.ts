@@ -4,6 +4,8 @@ import {
   NONCE_TTL_SECS,
   applyRiskCooldown,
   calculateCourseProgress,
+  canApplyV2Change,
+  computeV2RouteRisk,
   detectCanaryExfiltration,
   encodeCanaryPayload,
   escalateRiskMode,
@@ -17,7 +19,12 @@ import {
   EASY_MODULE_SUMMARIES,
   getEasyLabExplanation,
 } from '../data/easyModeData.ts';
-import type { CourseModule, GateSimulationInput, SearchItem } from '../types/aineb.ts';
+import type {
+  CourseModule,
+  GateSimulationInput,
+  SearchItem,
+  V2ProjectRoute,
+} from '../types/aineb.ts';
 
 function baseGateInput(overrides: Partial<GateSimulationInput> = {}): GateSimulationInput {
   return {
@@ -392,9 +399,117 @@ test('Phase 22 Envoy 1.31.0, OPA v1.23.2 AuthZEN, and Meta Llama Prompt Guard 2 
   assert.ok(getEasyLabExplanation(opaDown).headline.includes('OPA'));
 });
 
-test('Easy Mode provides 100% coverage for all 9 modules, 25 lessons, steps, and Lab verdicts', () => {
-  assert.equal(COURSE_MODULES.length, 9);
-  assert.equal(ALL_LESSONS.length, 25);
+test('Costorah v2: Projects diff-risk, role approval rules, and 5 gateway isolation states behave accurately', () => {
+  const baseRoute: V2ProjectRoute = {
+    prefix: '/files',
+    upstream: 'https://docs.acme.com',
+    methods: ['GET'],
+    effect: 'Read',
+    rule: 'NeedsApproval',
+    waf: 'Enforce',
+    ratePerAgent: 60,
+    responseUntrusted: true,
+  };
+
+  // Removing or tightening a route is Tightens
+  assert.equal(computeV2RouteRisk(baseRoute, null, false), 'Tightens');
+  assert.equal(
+    computeV2RouteRisk(baseRoute, { ...baseRoute, rule: 'Deny', ratePerAgent: 30 }, false),
+    'Tightens'
+  );
+
+  // Adding a safe read route, relaxing rule/WAF, raising rate, adding method, or clearing responseUntrusted is Loosens
+  assert.equal(computeV2RouteRisk(null, baseRoute, false), 'Loosens');
+  assert.equal(
+    computeV2RouteRisk(baseRoute, { ...baseRoute, rule: 'Allow' }, false),
+    'Loosens'
+  );
+  assert.equal(
+    computeV2RouteRisk(baseRoute, { ...baseRoute, waf: 'Monitor' }, false),
+    'Loosens'
+  );
+  assert.equal(
+    computeV2RouteRisk(baseRoute, { ...baseRoute, ratePerAgent: 120 }, false),
+    'Loosens'
+  );
+  assert.equal(
+    computeV2RouteRisk(baseRoute, { ...baseRoute, methods: ['GET', 'POST'] }, false),
+    'Loosens'
+  );
+  assert.equal(
+    computeV2RouteRisk(baseRoute, { ...baseRoute, responseUntrusted: false }, false),
+    'Loosens'
+  );
+
+  // Money, WriteIrreversible, changed upstream, or private upstream is always High
+  assert.equal(
+    computeV2RouteRisk(null, { ...baseRoute, effect: 'Money' }, false),
+    'High'
+  );
+  assert.equal(
+    computeV2RouteRisk(null, { ...baseRoute, effect: 'WriteIrreversible' }, false),
+    'High'
+  );
+  assert.equal(
+    computeV2RouteRisk(baseRoute, { ...baseRoute, upstream: 'https://other.acme.com' }, false),
+    'High'
+  );
+  assert.equal(computeV2RouteRisk(null, baseRoute, true), 'High');
+
+  // Role & separation-of-duties checks (mirrors aineb/src/projects.rs)
+  assert.equal(canApplyV2Change('Tightens', 'alice', 'alice', ['ProjectAdmin']).ok, true);
+  assert.equal(canApplyV2Change('Tightens', 'alice', 'alice', ['Approver']).ok, false);
+  assert.equal(canApplyV2Change('Loosens', 'alice', 'alice', ['ProjectAdmin']).ok, false);
+  assert.equal(canApplyV2Change('Loosens', 'alice', 'bob', ['ProjectAdmin']).ok, true);
+  assert.equal(canApplyV2Change('High', 'alice', 'bob', ['ProjectAdmin']).ok, false);
+  assert.equal(canApplyV2Change('High', 'alice', 'alice', ['CompanyAdmin']).ok, false);
+  assert.equal(canApplyV2Change('High', 'alice', 'carol', ['CompanyAdmin']).ok, true);
+
+  // Gateway v2 isolation states in evaluateAinebGate
+  const activeFinance = evaluateAinebGate(baseGateInput({ projectIsolation: 'active_finance' }));
+  assert.equal(activeFinance.decision, 'Allow');
+  assert.equal(activeFinance.receipt.projectId, 'finance');
+
+  const noProj = evaluateAinebGate(baseGateInput({ projectIsolation: 'no_project' }));
+  assert.equal(noProj.decision, 'Deny');
+  assert.equal(noProj.denyReason, 'NoProject');
+  assert.equal(noProj.httpStatus, 403);
+  assert.ok(getEasyLabExplanation(noProj).headline.toLowerCase().includes('project'));
+
+  const archived = evaluateAinebGate(baseGateInput({ projectIsolation: 'project_archived' }));
+  assert.equal(archived.decision, 'Deny');
+  assert.equal(archived.denyReason, 'ProjectArchived');
+  assert.equal(archived.httpStatus, 403);
+  assert.ok(getEasyLabExplanation(archived).headline.toLowerCase().includes('archive'));
+
+  const ssrf = evaluateAinebGate(
+    baseGateInput({ projectIsolation: 'private_upstream_rebinding' })
+  );
+  assert.equal(ssrf.decision, 'Deny');
+  assert.equal(ssrf.denyReason, 'PrivateUpstreamSsrf');
+  assert.equal(ssrf.httpStatus, 403);
+  assert.ok(getEasyLabExplanation(ssrf).headline.toLowerCase().includes('dns rebinding'));
+
+  const crossApprover = evaluateAinebGate(
+    baseGateInput({ projectIsolation: 'cross_project_approver', effect: 'Money' })
+  );
+  assert.equal(crossApprover.decision, 'StepUp');
+  assert.equal(crossApprover.denyReason, 'CrossProjectApproverDenied');
+  assert.equal(crossApprover.httpStatus, 403);
+  assert.ok(getEasyLabExplanation(crossApprover).headline.toLowerCase().includes('approver'));
+
+  const releaseScope = evaluateAinebGate(
+    baseGateInput({ projectIsolation: 'project_release_scope_violation' })
+  );
+  assert.equal(releaseScope.decision, 'Deny');
+  assert.equal(releaseScope.denyReason, 'ProjectReleaseScopeViolation');
+  assert.equal(releaseScope.httpStatus, 403);
+  assert.ok(getEasyLabExplanation(releaseScope).headline.toLowerCase().includes('release'));
+});
+
+test('Easy Mode provides 100% coverage for all 10 modules, 27 lessons, steps, and Lab verdicts', () => {
+  assert.equal(COURSE_MODULES.length, 10);
+  assert.equal(ALL_LESSONS.length, 27);
 
   for (const mod of COURSE_MODULES) {
     const summary = EASY_MODULE_SUMMARIES[mod.id];
