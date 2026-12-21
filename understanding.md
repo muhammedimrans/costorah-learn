@@ -618,7 +618,7 @@ Costorah ships three day-2 operations tools alongside a clean, audited **14-scre
 
 Everything up to Phase 22 worked brilliantly for **one** team sharing one route table and one approver list. But in a real company, **Finance**, **Customer Support**, and **Engineering** should never see or alter each other's AI rules, approvers, or logs!
 
-**Costorah v2: Projects** (approved in `docs/design/v2-projects.md`; **Milestone M1 already built and verified at `48/48` passing tests** on branch `v2`) turns one Costorah deployment into **locked team suites inside the same building**—like separate bank branches sharing one head office.
+**Costorah v2: Projects** (approved in `docs/design/v2-projects.md`; **Milestones M1–M7 built and merged into `main` on 12 December**, Google Cloud lab `54/54`) turns one Costorah deployment into **locked team suites inside the same building**—like separate bank branches sharing one head office.
 
 ### 1. Five Clean Roles (Strict Separation of Power)
 
@@ -644,15 +644,21 @@ Even if the Console had a bug, **`aineb-gateway` independently enforces isolatio
 - **Connect-Time DNS Rebinding / SSRF Defense:** What if a rogue admin registers `evil.example` (which resolves to a public IP when saved), then flips DNS to `169.254.169.254` (cloud metadata) right before the gateway connects? Costorah checks upstream addresses **both at save time and at the exact moment of TCP connect**, blocking RFC 1918 private networks, loopback, link-local metadata, NAT64, IPv4-in-IPv6, and weird octal/decimal `inet_aton` IPv4 tricks (`403 PrivateUpstreamSsrf`).
 - **Company Baseline ("Stricter Always Wins"):** Teams can tighten rules above the company floor, never weaken below it.
 - **Scoped Project Release Keys:** A release signed by `finance`'s release key is rejected completely if it touches `support` or the company baseline (`403 ProjectReleaseScopeViolation`).
-- **Tamper-Evident `projects.log`, Scoped Keys & `404` Concealment (Already Built in M1):**
+- **Tamper-Evident `projects.log`, Scoped Keys & `404` Concealment (Built in M1):**
   - `aineb-projects` (`127.0.0.1:7300`) replays a SHA-256 hash-chained `projects.log` on startup and refuses to boot if tampered.
   - Project automation keys (`aineb_pk_<id>_<secret>`, stored as SHA-256 hashes, max 90 days) can **only `read` or `propose`**—they get `403` if used to approve changes or edit members.
   - Non-members get **`404` (not `403`)** on both reads and writes so outsiders cannot even probe whether a project name exists.
 - **Clean Archiving & Zero-Downtime Upgrade:** Archiving `finance` immediately stops all Finance agents while keeping its verifiable audit chain intact and leaving `support` untouched. Existing v1 companies upgrade seamlessly—today's `gateway.json` automatically becomes project **`default`** until a second project is added.
 
 ### Where Costorah v2 Stands Right Now (Milestones M1–M7)
-- **M1 (DONE — `48/48` PASS on branch `v2`):** Core `projects.rs` policy rules + `aineb-projects` service + `projects.log` + `aineb_pk_` keys + SSRF parser.
-- **M2–M7 (Planned before merging `v2` → `main`):** Gateway isolation (`M2`), per-project Merkle audit chains (`M3`), `aineb-idsvc` project-scoped grants (`M4`), **9 new project-scoped Console screens** (`M5`), zero-downtime upgrade + cross-project canary attack round (`M6`), and a live Google Cloud lab proving **all 22 Finance-vs-Support isolation tests** (`M7`).
+All seven milestones are built, and branch `v2` merged into `main` on **12 December 2026 (PR #30)**:
+- **M1 (`48/48`):** Core `projects.rs` policy rules + `aineb-projects` service + `projects.log` + `aineb_pk_` keys + SSRF parser.
+- **M2 (`34/34` + `19/19`):** projects enforced on the gateway (isolation, approvers, blocks, upstreams) and signed bundles pushed by the projects service, with request bodies hidden from members.
+- **M3 (`13/13`):** one log per project, in its own files, verified across restarts.
+- **M4 (`18/18` + `8/8`):** passes issued only inside a person's projects, and SaaS platform agents mapped to a project.
+- **M5:** the console's Projects screens (behind `CONSOLE_PROJECTS`), tested separately in a browser.
+- **M6 (`7/7`):** upgrading a v1 deployment (it becomes project `default`) and the cross-project attack round.
+- **M7 (`54/54`, `results/v2_projects_lab_results.json`):** two projects across two gateways on separate Google Cloud VMs, 16 minutes with faults. **7,972 cross-project attempts were all refused with `404`**, and killing or cutting off the control plane cost the data plane **0 errors in 15,600 requests**. Honest limits: a stand-in identity provider, revocation switched off in that run (closed later by Phase 26), and an approval is single-use per gateway process, not across gateways.
 
 ---
 
@@ -694,15 +700,17 @@ Across Phases 7–17 (`reproduce.sh --mutants` + 4 kernel IPv6 tests), Costorah 
 - **`10 ms` 3-zone Raft ack & `26/26` US–Mumbai WAN:** Proven on separate Google Cloud VMs across 3 US zones plus Mumbai (`264–279 ms` RTT), including hard `sysrq b` kernel crashes (`6.3 s` recovery, `0` lost revocations).
 - **`2.4 million` fuzz inputs:** 12 parsers and signature verifiers bombarded with `200,000` mutated garbage inputs each—`0` crashes, `0` forged badges, max `8.9 ms` parse time.
 
-### The 6 Honest Remaining Gaps (Always Share These Openly With Engineers)
-Being upfront about what is *not* finished yet earns 10× more trust than claiming 100% perfection:
+### The Honest Remaining Gaps, as of 21 December 2026 (Always Share These Openly With Engineers)
+Being upfront about what is *not* finished yet earns 10× more trust than claiming 100% perfection. Phases 23–33 closed several older gaps (see Section 21); these remain:
 
-1. **Hardware HSM / Cloud KMS Custody (`NP-01`):** Signing keys and FROST shares currently live in local files (`secrets_dir`), not PKCS#11 HSMs, Cloud KMS, or TPM/TEE hardware enclaves.
-2. **Live Enterprise Entra ID / Okta & SaaS Tenants (`NP-02`):** Real Google OIDC + SPIRE `1.11` are verified live, but enterprise Entra ID / Okta SSF transmitters and third-party SaaS agent tenants were tested against local stand-ins.
-3. **Rekor v2 External Log & FIPS ML-DSA Review (`NP-03`):** Merkle witnesses are self-hosted (not yet anchored to Rekor v2), and the `ml-dsa` `0.1` crate awaits an external FIPS review.
-4. **Raft Peer mTLS & 72-Hour Cloud Soak (`NP-04`):** Raft node-to-node links use HMAC authentication rather than mTLS, and a multi-day soak with injected NTP clock drift has not been run yet.
-5. **WebAuthn Phone Push Approvals & Probabilistic Limits (`NP-05`):** Approvals use Ed25519 keys without FIDO2/WebAuthn phone push UX yet; prompt classifiers still miss polite indirect text and canaries miss split/encrypted exfiltration.
-6. **Independent Third-Party Penetration Test (`NP-06`):** All proof so far is internal engineering verification—an independent external red-team & cryptographic audit is still needed before general production claims.
+1. **Live Cloud KMS & Hardware Custody (`NP-01`):** Phase 32 lets the identity-service token key and the revocation-authority key live in Google Cloud KMS or Azure Key Vault, but only against stand-in servers, never a live KMS or vault. FROST shares, the audit, MAC, canary and honey keys, release keys and agent keys are still files.
+2. **Live Okta, CAEP/SSF & SaaS Tenants (`NP-02`):** A real Microsoft Entra ID tenant now passes for delegated user tokens (Phase 23, `13/13`), and real Google OIDC + SPIRE `1.11` passed in Phase 22. Okta, app-only tokens, groups overage, CAEP events, Entra Agent ID and SaaS agent tenants were tested only against local stand-ins.
+3. **Rekor v2 External Log & ML-DSA Review (`NP-03`):** Merkle witnesses are self-hosted (not yet anchored to Rekor v2), and the `ml-dsa` `0.1` crate has no independent audit.
+4. **Raft Peer mTLS & Soaks Beyond 24 Hours (`NP-04`):** Raft node-to-node links use HMAC authentication rather than mTLS. A 24-hour soak (`7/8`, found ~21 MB/h growth) and a 6-hour re-run on the fix (`7/8`, 0.5–0.7 MB/h) ran, but nothing longer than 24 hours, above 25 requests a second a gateway, or with injected clock drift; the file-descriptor check stays failed in both.
+5. **Probabilistic Limits & Passkey Limits (`NP-05`):** Prompt classifiers still miss polite indirect text, and canaries and the leak scanner miss split, hex, zero-width or reversed exfiltration. Passkey approvals (Phase 27) exist for gateway approvers but were tested only with a virtual authenticator; project approvers still use the command line.
+6. **Independent Third-Party Penetration Test (`NP-06`):** All proof so far, including the Phase 33 security audit (`111/111`, 72-attack matrix), is internal engineering verification.
+7. **Per-Source Connection Limit & Console Sign-In Server (`NP-07`):** One address can hold every gateway connection slot (audit finding 12). The SSO-first sign-in page is merged as a front end only; its server endpoints, including emergency access with a security key or authenticator code, are not built.
+8. **Owner action (audit finding 11):** rotate the old lab Redis password that is still in git history, or confirm the Phase 22 lab is gone.
 
 ---
 
@@ -724,3 +732,28 @@ Try answering these 6 real-world questions before looking at the answers below:
 4. **MCP Manifest Pinning**—the canonical JSON SHA-256 fingerprint no longer matches the approved pin, so the tool is hidden and blocked (`403 McpRugPullBlocked`) until re-approved.
 5. **`computeV2RouteRisk` automatically classifies the diff as `High`** (`Money` + new upstream). Self-approval is forbidden, Project Admins cannot approve `High`, and a different **Company Admin** must approve it.
 6. **Admin vs. Approver Key Separation:** The gateway never accepts a Console password or Admin API token to release a held payment—only an enrolled approver for that specific project signing the exact action hash with their **own Ed25519 private key**.
+
+---
+
+## 21. What Changed From 12 to 21 December 2026 (Phases 23–33)
+
+Checked against `Costorah_AINEB` `main` at `aaf4776` (21 December 2026). Each line names the result file or write-up it comes from.
+
+| Phase / PR | What it adds | Result | Honest limit |
+|---|---|---|---|
+| Phase 22 soaks | 24-hour soak (original build), then a 6-hour re-run on the fixed build | 24 h: `7/8`, found ~21 MB/h gateway growth (audit records kept in memory). 6 h: `7/8`, 712/712 revocations within 2 s, 0/974,208 failures outside faults, p99 14.2 → 15.0 ms, 0.5–0.7 MB/h | File-descriptor check failed in both (34 vs 32, read as a low threshold, left failed); nothing longer than 24 h |
+| Phase 23 | Real Microsoft Entra ID tenant; two-VM Azure lab (South India) | Live Entra `13/13` (`results/entra_live_results.json`); Azure `40/41` test files complete | Delegated user tokens only; MH9 rolling-upgrade check skipped (no phase 14 source committed) |
+| Phase 24 | `aineb-agent`: a local signer so an unmodified agent can use AINEB (browser sign-in, key-bound pass, PoP on every request) | `38/38` | Stand-in OpenID provider; Linux only; keys in files |
+| Phase 25 | Structured refusals: stable `code`, one of six `action`s, `approval_id` | `18/18` | Every 401 has the same body on purpose |
+| Phase 26 | Revocation on change: removing a member, archiving a project or deleting a grant revokes the passes; blocks close open connections | `20/20` (one host) | An IdP-side change arrives only by CAEP or the person's next exchange |
+| Phase 27 | Passkey (WebAuthn) approvals: the device signs SHA-256 of the exact approval body, bound to one approver, single use | `44/44` | Virtual authenticator only; gateway approvers only; the device cannot show what it signs |
+| Phase 28 | SIEM export: OCSF 1.3 or native JSON to Splunk HEC, HTTPS or a file, each record tied to its signed checkpoint | `33/33` | Stand-in Splunk; gateway only |
+| Phase 29 | Graceful shutdown on SIGTERM/SIGINT (drain, last checkpoint, services exit as PID 1) | `40/40` | Not tested under Docker or Kubernetes themselves |
+| Phase 30 | TLS and ACL users to Redis; no insecure switch | `40/40` (real redis-server 7.0) | Not a managed Redis, Sentinel or Cluster |
+| Phase 31 | Streamed upstream answers, scanned in a rolling window; taint before the end, optional `cut_on_hit` | `56/56` | Cannot recall bytes already sent; scripted upstream |
+| Phase 32 | Identity-service and authority signing keys in Google Cloud KMS or Azure Key Vault | `43/43` | Stand-in servers only, never a live KMS |
+| Phase 33 | Security audit: hardening, leak tests, a 72-attack purple-team matrix (58 blocked and detected, 9 blocked, 5 known gaps) | `111/111` engine checks; console suite `155/155` | Internal and sandboxed, not an outside pen test |
+| PR #65 | SSO-first console sign-in page | Merged (front end) | Server half not built; old page still shows |
+| PR #66–#69 | Alerts for held requests (Slack, Teams, ntfy, e-mail, signed webhook) and phone alerts via Web Push | Merged | Real phones and push services not tested |
+
+**A note on audit keys:** action receipts and audit checkpoints are signed with a dedicated Ed25519 audit key that is still a **file** on the gateway host. Phase 32's KMS support covers only the identity-service and revocation-authority keys.

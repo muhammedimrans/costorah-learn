@@ -1,4 +1,8 @@
 import type { GateSimulationResult } from '../types/aineb';
+import {
+  EASY_LESSONS_PHASES_23_TO_33,
+  EASY_MODULE_SUMMARY_PHASES_23_TO_33,
+} from './easyModeDataPhases23to33';
 
 export interface EasyStepContent {
   heading: string;
@@ -47,7 +51,7 @@ export const EASY_MODULE_SUMMARIES: Record<
     easyBlurb:
       'Tracking when an AI reads untrusted content, asking humans before big actions, and hiding secret traps to catch thieves.',
     techBlurb:
-      'Gateway-owned Taint/IFC, 4-mode monotonic Risk State Machine, single-use approvals, encoded canary tripwires, Honeypot Sink, and KMS receipts.',
+      'Gateway-owned Taint/IFC, 4-mode monotonic Risk State Machine, single-use approvals, encoded canary tripwires, Honeypot Sink, and signed action receipts.',
   },
   'evidence-and-horizon': {
     easyBlurb:
@@ -75,10 +79,11 @@ export const EASY_MODULE_SUMMARIES: Record<
   },
   'v2-projects-isolation': {
     easyBlurb:
-      'Giving every team in your company its own locked project space with two-person rule checks, private approvers, phone-ready Console screens, and the new M1 projects service.',
+      'Giving every team in your company its own locked project space with two-person rule checks, private approvers, phone-ready Console screens, and the projects service — all seven milestones now finished and merged.',
     techBlurb:
-      'Costorah v2: Projects (PR #29 + M1 9c2219f5, 48/48 pass): 5 roles, computed Tightens/Loosens/High diff risk, aineb-projects hash-chained service, gateway (project, prefix) isolation, connect-time SSRF guard, per-project audit chains, 22 isolation tests & M1–M7 roadmap.',
+      'Costorah v2: Projects (design PR #29, M1–M7 merged by PR #30 on 12 Dec): 5 roles, computed Tightens/Loosens/High diff risk, aineb-projects hash-chained service, gateway (project, prefix) isolation, connect-time SSRF guard, per-project audit chains, Google Cloud lab 54/54.',
   },
+  'phases-23-33-hardening': EASY_MODULE_SUMMARY_PHASES_23_TO_33,
 };
 
 export const EASY_LESSONS: Record<string, EasyLessonContent> = {
@@ -657,7 +662,7 @@ export const EASY_LESSONS: Record<string, EasyLessonContent> = {
           'Everything now runs together on one multi-host test bench and in a one-command Docker trial. The final step is running it across separate real servers with hardware key vaults and an outside security audit.',
         paragraphs: [
           'Phases 12 through 19 turned the roadmap into real, tested software: quantum-safe locks, backup kill-switch servers, company logins, web firewalls, MCP tool locks, SaaS agent guards, and a 7-screen web console.',
-          'What remains is field validation on separate physical machines, hardware key vaults (HSMs), real Entra ID / Okta cloud tenants, phone/security-key approvals in the Console, and a third-party penetration test.',
+          'What remained after Phase 19 was field validation on separate machines, hardware key vaults, real company login tenants, phone/security-key approvals and an outside penetration test. Update, 21 December 2026: separate cloud machines, a real Microsoft login and one-tap passkey approvals are now done; cloud vaults are tested only with stand-ins, and the outside penetration test is still to come (see Module 11).',
         ],
         takeaway:
           'Explore Modules 07 and 08 next to see every Phase 12–19 upgrade in plain English.',
@@ -1101,11 +1106,11 @@ export const EASY_LESSONS: Record<string, EasyLessonContent> = {
   },
   'v2-projects-gateway-isolation': {
     subtitle:
-      'How the gateway itself guarantees teams can never cross into each other — plus the newly built M1 projects service (48/48 tests) and 22 isolation proof checks.',
+      'How the gateway itself guarantees teams can never cross into each other — plus the projects service and the seven milestones, now finished and tested on Google Cloud (54/54).',
     objectives: [
       'Understand how the gateway enforces project walls on its own even if the control dashboard ever had a bug',
-      'See what is already built and passing in Milestone M1 (`aineb-projects`, 48/48 tests) on branch `v2`',
-      'Follow the 22 Finance-vs-Support isolation proof tests and the M1–M7 roadmap before merging to `main`',
+      'See what the first milestone built (`aineb-projects`, 48/48 tests) and how it protects project names',
+      'Read what milestones M2–M7 proved, including the Google Cloud test where 7,972 cross-team attempts were all refused',
     ],
     steps: {
       1: {
@@ -1121,19 +1126,20 @@ export const EASY_LESSONS: Record<string, EasyLessonContent> = {
           'Isolation lives directly inside the gateway — one team can never call, approve, block, or read another team’s data.',
       },
       2: {
-        heading: 'Milestone M1 is built (48/48 tests) and M2–M7 prove full isolation',
+        heading: 'All seven milestones are built and merged, and the cloud test passed 54 of 54',
         analogyTitle: 'Testing every locked door between Finance and Support before opening day',
         analogy:
-          'Before merging v2 into `main`, Costorah runs 22 deliberate cross-team break-in tests between a sample Finance project and Support project — plus an automatic production canary that keeps checking forever.',
+          'Before merging v2 into `main`, Costorah ran deliberate cross-team break-in tests between a sample Finance project and Support project on real Google Cloud machines, while also crashing servers and cutting network links on purpose.',
         paragraphs: [
-          '**Milestone M1 (`aineb-projects`) is already built and passing 48/48 tests on branch `v2`**. It stores every project, member, change request, and automation key (`aineb_pk_...`, read/propose only, max 90 days) in a tamper-evident SHA-256 chained log that refuses to start if edited. Non-members always get **`404`** (not `403`) so outsiders cannot even guess which projects exist.',
-          'Existing companies upgrade smoothly: today’s configuration automatically becomes project **`default`** with zero downtime until a second project is created. Milestones **M2–M7** wire gateway isolation, per-project audit chains, identity grants, the 9 new Console screens, and a Google Cloud soak test before merging `v2` to `main`.',
+          '**Milestone M1 (`aineb-projects`) passed 48/48 tests**. It stores every project, member, change request, and automation key (`aineb_pk_...`, read/propose only, max 90 days) in a tamper-evident SHA-256 chained log that refuses to start if edited. Non-members always get **`404`** (not `403`) so outsiders cannot even guess which projects exist.',
+          'Milestones **M2–M7** added gateway isolation, per-project logs, identity grants, the Console project screens and a smooth upgrade path (today’s configuration becomes project **`default`**), and `v2` merged into `main` on 12 December. On Google Cloud, 7,972 attempts to reach another team’s routes were all refused, and crashing or cutting off the control servers caused 0 errors in 15,600 normal requests (54 of 54 checks passed).',
         ],
         takeaway:
-          'M1 is verified at 48/48 tests on `v2`, non-members see 404, and all 22 isolation tests must pass on Google Cloud before `v2` merges.',
+          'Projects are finished and on `main`: non-members see 404, and no request crossed between teams in the Google Cloud test.',
       },
     },
   },
+  ...EASY_LESSONS_PHASES_23_TO_33,
 };
 
 export function getEasyLabExplanation(result: GateSimulationResult): {

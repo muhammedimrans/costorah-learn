@@ -39,7 +39,7 @@ export interface OverviewCopy {
 
 export const OVERVIEW_COPY: Record<ReadingMode, OverviewCopy> = {
   easy: {
-    kicker: 'Start Here · Plain-English Introduction to Costorah AINEB (Phases 1–22 + v2 Projects M1)',
+    kicker: 'Start Here · Plain-English Introduction to Costorah AINEB (Phases 1–33 + v2 Projects)',
     headline: 'A security checkpoint that keeps AI agents safe — even if they get tricked',
     lead: 'Modern AI agents can read your emails, browse websites, and also send money or edit company files. Costorah AINEB puts a locked hallway, a strict Rust security gate, and a phone-ready 14-screen Console in front of every tool — proven across Google Cloud VMs and GKE, and now expanding with **Costorah v2: Projects** (Milestone M1 built, 48/48 tests passing) so every team gets its own isolated slice.',
     whatTitle: 'What we are building',
@@ -55,7 +55,7 @@ export const OVERVIEW_COPY: Record<ReadingMode, OverviewCopy> = {
     ctaSecondary: 'Try the Live Security Simulator',
   },
   technical: {
-    kicker: 'Project Introduction · Costorah AINEB (Phases 1–22 + v2 Projects M1 Built on v2)',
+    kicker: 'Project Introduction · Costorah AINEB (Phases 1–33 + v2 Projects M1–M7 on main)',
     headline: 'Deterministic L7 + Linux eBPF/Tetragon containment & v2 multi-team project isolation',
     lead: 'Probabilistic prompt classifiers miss subtle indirect injections (verified in Phase 22 with Meta Llama Prompt Guard 2 86M: `0%` benign FP, `100%` explicit overrides, `0.6–1.3%` subtle hidden text). Costorah AINEB enforces deterministic containment across real multi-zone GCP VMs (`4,315 req/s` ILB, `10 ms` 3-zone Raft ack, `26/26` US↔Mumbai WAN), Kernel `C6` + GKE Tetragon `1.8.0`, OpenSSL `3.5.10` PQ, Google OIDC + SPIRE, OPA `v1.23.2`, Envoy `1.31.0`, Cloudflare-Tunnel & phone-hardened Console (`PR #24–#28`), and **Costorah v2: Projects** (`aineb-projects` M1 built on branch `v2`, `48/48` tests).',
     whatTitle: 'What we are building',
@@ -163,8 +163,8 @@ export const OVERVIEW_USE_CASES: OverviewUseCase[] = [
     easyDescription:
       'Let Finance, Support, and Engineering each run their own isolated AI project inside one company deployment — with two-person rule reviews, scoped approvers, and a phone-ready Console behind Cloudflare Tunnels.',
     techDescription:
-      'Run `aineb-projects` (`v2` M1, `48/48` tests) over 3-zone GCP Raft/FROST + ILB (`4,315 req/s`) so teams manage `(project, prefix)` routes with diff-computed `Tightens`/`Loosens`/`High` review, connect-time SSRF checks, per-project audit chains, and company baseline floors.',
-    exampleRule: 'v2 Projects (M1) + Two-Person Diffs + Stricter Baseline',
+      'Run `aineb-projects` (`v2` M1–M7 on `main`, Google Cloud lab `54/54`) over 3-zone GCP Raft/FROST + ILB (`4,315 req/s`) so teams manage `(project, prefix)` routes with diff-computed `Tightens`/`Loosens`/`High` review, connect-time SSRF checks, per-project audit chains, and company baseline floors.',
+    exampleRule: 'v2 Projects (M1–M7) + Two-Person Diffs + Stricter Baseline',
   },
 ];
 
@@ -212,9 +212,9 @@ export function getOverviewStageData(readingMode: ReadingMode): {
   if (readingMode === 'easy') {
     return {
       metrics: [
-        { id: 'goal', label: 'Phases + v2', value: '1–22 + v2', tone: 'positive' },
+        { id: 'goal', label: 'Phases + v2', value: '1–33 + v2', tone: 'positive' },
         { id: 'cloud', label: 'Cloud Proof', value: '4,315 req/s', tone: 'positive' },
-        { id: 'v2m1', label: 'v2 M1 Pass', value: '48 / 48', tone: 'positive' },
+        { id: 'v2m1', label: 'v2 GCP Lab', value: '54 / 54', tone: 'positive' },
         { id: 'console', label: 'Console UI', value: '14 + 9 v2', tone: 'positive' },
       ],
       nodes: [
@@ -283,9 +283,9 @@ export function getOverviewStageData(readingMode: ReadingMode): {
 
   return {
     metrics: [
-      { id: 'ph', label: 'Phases + v2', value: '1–22 + v2', tone: 'positive' },
+      { id: 'ph', label: 'Phases + v2', value: '1–33 + v2', tone: 'positive' },
       { id: 'ilb', label: '2-GW GCP ILB', value: '4,315 req/s', tone: 'positive' },
-      { id: 'v2m1', label: 'v2 M1 Pass', value: '48 / 48', tone: 'positive' },
+      { id: 'v2m1', label: 'v2 GCP Lab', value: '54 / 54', tone: 'positive' },
       { id: 'int', label: 'GKE · PQ · OPA', value: '14 · 18 · 14', tone: 'positive' },
     ],
     nodes: [

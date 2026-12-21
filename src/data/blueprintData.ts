@@ -73,12 +73,52 @@ export interface V2OpenQuestion {
 
 export const VERIFIED_EVIDENCE_SUITES: EvidenceSuiteRow[] = [
   {
-    phase: 'v2 (M1 · `v2` branch)',
-    artifact: 'aineb-projects + projects.rs + results/v2_projects_results.json',
+    phase: 'Phase 33 (Audit)',
+    artifact: 'tests/p33_security_audit.rs + docs/security-audit-2026-12.md',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Hardening, dependency and secret scanning, runtime leak test, and a purple-team attack matrix against the real gateway, authority and Redis binaries; second pass on 20 December widened to the console, alerts and phone push',
+    verifiedNumbers: '`111 / 111` engine checks (`results/p33_security_audit_results.json`; first pass 108/108); 72 attacks: 58 blocked and detected, 9 blocked, 5 known gaps (A72 per-source connection slots, A84–A87 leak-scanner shapes); console suite `155 / 155`; findings 1–10 and 21–27 fixed, PRs #86 and #87 merged 21 December',
+    caveat: 'Internal and sandboxed: not an outside penetration test or certification; nothing scanned on the live GCP or Azure machines. Finding 11 (rotate the old lab Redis password still in git history) is the owner’s action.',
+  },
+  {
+    phase: 'Phases 28–32',
+    artifact: 'p28_siem · p29_shutdown · p30_redis_tls · p31_streaming · p32_kms',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'SIEM export (OCSF 1.3 / Splunk HEC, each record tied to its signed checkpoint), graceful SIGTERM drain, TLS + ACL users to Redis, streamed upstream answers with rolling-window scanning, identity-service and authority signing keys in Google Cloud KMS or Azure Key Vault',
+    verifiedNumbers: 'SIEM `33 / 33`; shutdown `40 / 40`; Redis TLS `40 / 40` (real redis-server 7.0); streaming `56 / 56`; KMS `43 / 43`',
+    caveat: 'SIEM against a stand-in Splunk HEC; KMS against stand-in servers only (never a live KMS or vault); streaming against a scripted upstream, and it taints before the end of a stream but cannot recall bytes already sent.',
+  },
+  {
+    phase: 'Phases 24–27',
+    artifact: 'p24_agent · p25_refusals · p26_revocation · p27_passkeys',
+    evidenceClass: 'DEMONSTRATED',
+    scope: '`aineb-agent` local signer (unmodified agents, browser sign-in), structured refusals (stable code, six actions, approval_id), revocation when a member, project or grant goes plus blocks that close open connections, and passkey (WebAuthn) approvals over the exact action hash',
+    verifiedNumbers: 'aineb-agent `38 / 38`; refusals `18 / 18`; revocation on change `20 / 20` (member removed to connection closed 0 ms, end to end 2 ms, one host); passkeys `44 / 44`',
+    caveat: 'aineb-agent: stand-in OpenID provider, Linux only. Passkeys: virtual authenticator, no physical key or phone; gateway-level approvers only; the device cannot show what it signs.',
+  },
+  {
+    phase: 'Phase 23 + Soaks',
+    artifact: 'entra_live · azure_two_host_lab · phase22_soak · phase22_soak6h',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'First run against a real Microsoft Entra ID tenant and on real Azure VMs (South India), plus the 24-hour soak on the original build and the 6-hour re-run on the fixed build (Google Cloud lab)',
+    verifiedNumbers: 'Live Entra `13 / 13`; Azure `40 / 41` test files complete (MH9 skipped); 24 h soak `7 / 8` (found ~21 MB/h gateway growth); 6 h soak `7 / 8` (712/712 revocations within 2 s, 0/974,208 failures outside faults, p99 14.2 -> 15.0 ms, 0.5–0.7 MB/h)',
+    caveat: 'Both soaks fail the file-descriptor check (34 vs 32, read as a low threshold, left failed); no run longer than 24 h or above 25 req/s a gateway; Entra delegated user tokens only (no Okta, app-only tokens, groups overage or CAEP).',
+  },
+  {
+    phase: 'Console (PR #65–#69)',
+    artifact: 'console/README.md + console/src/login/README.md',
+    evidenceClass: 'DEMONSTRATED',
+    scope: 'Alerts for held requests (Slack, Teams, ntfy, e-mail, signed webhook), phone alerts with Web Push (RFC 8291 encryption, VAPID), settled and self-repairing phone subscriptions, and the SSO-first sign-in page (front end)',
+    verifiedNumbers: 'Merged 18–20 December; console suite `155 / 155` after the 20 December pass; SSO-first page: 14 component tests outside the console',
+    caveat: 'SSO-first page is dormant until the server answers the new options shape: multi-provider and emergency WebAuthn/TOTP endpoints are not built. Real phones and push services were not tested (stub).',
+  },
+  {
+    phase: 'v2 (M1–M7 · merged PR #30)',
+    artifact: 'aineb-projects + projects.rs + results/v2_*.json',
     evidenceClass: 'DEMONSTRATED',
     scope: 'Costorah v2 Milestone M1 (`9c2219f5`): 5 roles & permission matrix, diff-computed `route_risk`/`can_apply`, strict non-overlapping `agent_prefix`, full `inet_aton` + IPv6/NAT64 SSRF upstream check, `/v1/projects` API, hash-chained `projects.log`, and `aineb_pk_` keys',
-    verifiedNumbers: '`48 / 48` PASS (`cargo test --lib projects::` design tests 1–5 + `cargo test --test v2_projects` tests 16, 18–21, full change flow, stale detection, rollback, upstreams, keys & tampered log refusal)',
-    caveat: 'Control side only (branch `v2`); Test 17 (bodies in events) + gateway tests 6–15 & Playwright E2E test 22 arrive across Milestones M2–M7 before merging `v2` into `main`.',
+    verifiedNumbers: 'M1 `48 / 48`; M2 gateway `34 / 34` + push `19 / 19`; M3 logs `13 / 13`; M4 grants `18 / 18` + platform `8 / 8`; M6 upgrade `7 / 7`; M7 Google Cloud lab `54 / 54` (7,972 cross-project attempts, all 404)',
+    caveat: 'The M7 lab used a stand-in identity provider with revocation switched off; an approval is single-use per gateway process, not across gateways; project approvers cannot use passkeys yet.',
   },
   {
     phase: 'Main (PR #24–29)',
@@ -226,10 +266,10 @@ export const VERIFIED_EVIDENCE_SUITES: EvidenceSuiteRow[] = [
   },
   {
     phase: 'Remaining Open',
-    artifact: 'HSM/KMS + Entra/Okta Tenants + Rekor v2 + Pen Test',
+    artifact: 'Live KMS + Okta/CAEP + Rekor v2 + Pen Test',
     evidenceClass: 'UNTESTED',
-    scope: 'Hardware HSM/KMS custody for keys & FROST shares, live Entra ID / Okta enterprise tenants, Rekor v2 external witness / FIPS ML-DSA review, Raft node-to-node TLS, multi-day soak, and third-party pen test',
-    verifiedNumbers: 'Explicitly tracked as remaining open items after Phase 22 closed multi-VM GCP, WAN, Redis failover, ILB, live IPv6/C6, OpenSSL 3.5 PQ, GKE Tetragon, Google+SPIRE, OPA, Envoy & Prompt Guard 2',
+    scope: 'Live KMS/vault run and hardware custody for FROST shares and the audit, MAC, canary and agent keys; live Okta, CAEP/SSF and SaaS tenants; Rekor v2 external witness / audited ML-DSA; Raft node-to-node TLS; soaks beyond 24 h; per-source connection limit; SSO-first server half; outside pen test',
+    verifiedNumbers: 'Tracked as open on 21 December 2026, after Phases 22–33 closed multi-VM GCP, live Entra ID, passkey approvals, revocation on change, Redis TLS, streaming, KMS support (stand-ins) and an internal security audit',
     caveat: 'Costorah AINEB keeps every remaining production-hardening gap visible until tested end-to-end.',
   },
 ];
@@ -283,7 +323,7 @@ export const HONESTY_RULES: HonestyRule[] = [
   {
     number: '01',
     title: 'No PASS without a reproducible artifact',
-    detail: 'Every Phases 7–22 claim ties back to a committed JSON result, multi-VM cloud run log, and `research/evidence/reproduce.sh` + `SHA256SUMS`.',
+    detail: 'Every Phases 7–33 claim ties back to a committed JSON result, multi-VM cloud run log, and `research/evidence/reproduce.sh` + `SHA256SUMS`.',
   },
   {
     number: '02',
@@ -292,23 +332,23 @@ export const HONESTY_RULES: HonestyRule[] = [
   },
   {
     number: '03',
-    title: 'Remaining gaps stay visible after Phase 22',
-    detail: 'Phase 22 closed multi-VM GCP, WAN, ILB, live IPv6/C6, OpenSSL 3.5 PQ, GKE Tetragon, Google+SPIRE, OPA, Envoy & Prompt Guard 2; HSM, Entra/Okta tenants, Rekor v2, and pen test stay honestly open.',
+    title: 'Remaining gaps stay visible after Phase 33',
+    detail: 'Phases 22–33 closed multi-VM GCP, live Entra ID, passkey approvals, revocation on change, Redis TLS, streaming and KMS support (stand-ins); live KMS, Okta, Rekor v2, soaks beyond 24 h, and an outside pen test stay honestly open.',
   },
 ];
 
 export const NOT_PROVEN_ITEMS: NotProvenItem[] = [
   {
     id: 'NP-01',
-    area: 'Hardware HSM / Cloud KMS Custody & FROST Share Hardware',
-    gap: 'Gateway, IdP, release, audit, and FROST 2-of-3 signing shares currently live in local files (`secrets_dir`), not PKCS#11 HSMs, Cloud KMS, or TPM/TEE enclaves.',
-    nextStep: 'Move signing keys and FROST shares into HSM/Cloud KMS and add hardware workload attestation (P2-9).',
+    area: 'Live Cloud KMS & Hardware Custody for the Other Keys',
+    gap: 'Phase 32 lets the identity-service token key and the revocation-authority key live in Google Cloud KMS or Azure Key Vault, but only stand-in servers were tested, never a live KMS or vault. FROST shares, the audit, MAC, canary and honey keys, release keys and agent keys are still files.',
+    nextStep: 'Run the live checks in `aineb/docs/kms.md` (`aineb-tool kms-check`), then move the remaining keys and add hardware workload attestation (P2-9).',
   },
   {
     id: 'NP-02',
-    area: 'Live Enterprise Entra ID / Okta & SaaS Agent Tenants',
-    gap: 'Phase 22 verified real Google OIDC SSO + SPIRE `1.11` live (`8/8`), but enterprise Entra ID / Okta SSF transmitters and third-party SaaS runtimes (Copilot Studio, Bedrock) were tested only against local stand-ins.',
-    nextStep: 'Run end-to-end SSF offboarding and DPoP/Bearer checks against live Entra ID, Okta, and managed SaaS agent tenants.',
+    area: 'Live Okta, CAEP/SSF & SaaS Agent Tenants',
+    gap: 'Phase 23 verified a real Microsoft Entra ID tenant for delegated user tokens (`13/13`), and Phase 22 real Google OIDC + SPIRE (`8/8`). Okta, app-only tokens, groups overage, CAEP/SSF transmitters, Entra Agent ID tokens and SaaS runtimes (Copilot Studio, Agentforce) were tested only against local stand-ins.',
+    nextStep: 'Run SSF offboarding and DPoP/Bearer checks against live Okta, Entra (CAEP) and managed SaaS agent tenants.',
   },
   {
     id: 'NP-03',
@@ -318,21 +358,27 @@ export const NOT_PROVEN_ITEMS: NotProvenItem[] = [
   },
   {
     id: 'NP-04',
-    area: 'Raft Node-to-Node TLS & Multi-Day Continuous Cloud Soak',
-    gap: 'Phase 22 verified 3-zone GCP HA (`56/56`), US↔Mumbai WAN (`26/26`), and GCP ILB load (`4,315 req/s`) over cloud runs, and `5200aca` bounded audit memory — but Raft peer links are HMAC-authenticated (not mTLS) and a multi-day continuous soak with NTP skew has not been run yet.',
+    area: 'Raft Node-to-Node TLS & Soaks Beyond 24 Hours',
+    gap: 'Phase 22 verified 3-zone GCP HA (`56/56`), US↔Mumbai WAN (`26/26`), GCP ILB load (`4,315 req/s`), a 24-hour soak (`7/8`, found ~21 MB/h growth) and a 6-hour re-run on the fix (`7/8`, 0.5–0.7 MB/h). Raft peer links are HMAC-authenticated (not mTLS), and no run was longer than 24 hours, above 25 req/s a gateway, or with injected clock skew; the file-descriptor check stays failed in both soaks.',
     nextStep: 'Add mTLS between Raft peers and execute a 72-hour continuous multi-zone soak with injected clock drift.',
   },
   {
     id: 'NP-05',
-    area: 'Known Probabilistic Limits & WebAuthn Phone Approvals',
-    gap: 'Phase 22 proved Meta Llama Prompt Guard 2 (`86M`) catches `100%` of explicit overrides with `0%` FP yet only `0.6–1.3%` of subtle hidden indirect text, and canaries miss split/encrypted exfil (`CA11–CA13`). Console approvals use Ed25519 keys without browser WebAuthn phone push yet.',
-    nextStep: 'Keep deterministic containment (Taint/IFC, eBPF C6, Tetragon, approvals) primary and add FIDO2 WebAuthn phone approvals (`P1-7`).',
+    area: 'Known Probabilistic Limits & Passkey Approval Limits',
+    gap: 'Phase 22 proved Meta Llama Prompt Guard 2 (`86M`) catches `100%` of explicit overrides with `0%` FP yet only `0.6–1.3%` of subtle hidden indirect text; canaries and the leak scanner miss split, hex, zero-width or reversed exfil (`CA11–CA13`, audit A84–A87). Passkey approvals (Phase 27) work for gateway approvers but were tested only with a virtual authenticator, have no attestation, and the device cannot show what it signs.',
+    nextStep: 'Keep deterministic containment primary; test passkeys on real phones and security keys and extend them to project approvers.',
   },
   {
     id: 'NP-06',
     area: 'Independent Third-Party Penetration Test',
-    gap: 'All 380/382 core mutation kills, 2.4M fuzz cases, and Phase 22 GCP/GKE/integration suites are internal engineering verification — no external red team or cryptographic audit has reviewed the system yet.',
+    gap: 'All 380/382 core mutation kills, 2.4M fuzz cases, the Phase 22 GCP/GKE/integration suites and the Phase 33 security audit (111/111, 72-attack matrix) are internal engineering verification — no external red team or cryptographic audit has reviewed the system yet.',
     nextStep: 'Commission an independent security audit and red-team engagement prior to general production availability.',
+  },
+  {
+    id: 'NP-07',
+    area: 'Per-Source Connection Limit & Console Sign-In Server',
+    gap: 'One address can hold every gateway connection slot, because `max_conns` is global (audit finding 12, A72). The SSO-first sign-in page (PR #65) is merged as a front end only: the multi-provider and emergency WebAuthn/TOTP server endpoints do not exist, so emergency access is still a password with no second factor.',
+    nextStep: 'Put a per-source limit at the load balancer in front of the gateway; build the server half of the SSO-first page and decide whether `CONSOLE_OIDC` is required everywhere.',
   },
 ];
 
@@ -359,7 +405,7 @@ export const VISUAL_TOKENS: VisualTokenSpec[] = [
     token: '--violet / --violet-3',
     light: '#cdc1e9 / #7c63d0',
     dark: '#4e3d6b / #9d86e4',
-    usage: 'Identity Service trust anchors, Honeypot Sink diversions, and KMS receipts',
+    usage: 'Identity Service trust anchors, Honeypot Sink diversions, and signed receipts',
   },
   {
     token: '--orange / --rust',
@@ -452,7 +498,7 @@ export const PRIORITIZED_ROADMAP: RoadmapFeatureRow[] = [
     feature: 'Dual-Signed Action Receipts + Merkle Log & Bounded Telemetry',
     whyItBeatsBivalve: 'Proves what was authorized (action + delegation + taint/mode) with 2-of-3 witnesses, bounded memory (`5200aca`), and Grafana metrics.',
     effort: 'Medium',
-    status: 'DEMONSTRATED (Phases 14–21 · Grafana 17/17; Rekor v2 open)',
+    status: 'DEMONSTRATED (Phases 14–21 · Grafana 17/17 · SIEM OCSF export Ph28; Rekor v2 open)',
   },
   {
     priority: 'P1-5',
@@ -471,9 +517,9 @@ export const PRIORITIZED_ROADMAP: RoadmapFeatureRow[] = [
   {
     priority: 'P1-7',
     feature: 'WebAuthn "Sign What You See" Human Approvals',
-    whyItBeatsBivalve: 'Hardware-backed human approval bound to the exact action hash, session, and taint epoch.',
+    whyItBeatsBivalve: 'Passkey (WebAuthn) approval bound to the exact action hash, session, taint epoch and approver, single use.',
     effort: 'Medium',
-    status: 'Ed25519 Console Inbox DEMONSTRATED (Ph18); WebAuthn UI next',
+    status: 'DEMONSTRATED (Ph27 passkeys 44/44; gateway approvers only, no physical-key test)',
   },
   {
     priority: 'P1-8',
@@ -522,38 +568,38 @@ export const V2_MILESTONES: V2MilestoneRow[] = [
   {
     id: 'M2',
     scope: 'Gateway isolation: `(project, prefix)` table, per-route upstreams, connect-time SSRF/DNS-rebinding check, company baseline, scoped approvers/blocks/rate limits, project release key, hidden member bodies',
-    doneWhen: 'Gateway integration tests 6–13, 15, and 17 pass.',
-    status: 'PLANNED',
+    doneWhen: 'Done: `results/v2_gateway_projects_results.json` 34/34 (isolation, approvers, blocks, upstreams) and `results/v2_projects_push_results.json` 19/19 (signed bundle push, member views without bodies).',
+    status: 'DONE',
   },
   {
     id: 'M3',
     scope: 'Audit per-project hash chains + signed checkpoints anchored into a company chain (versioned record encoding)',
-    doneWhen: 'Test 14 passes (independent `finance` export verifies cleanly) and old v1 logs keep verifying.',
-    status: 'PLANNED',
+    doneWhen: 'Done: `results/v2_project_logs_results.json` 13/13 (one log per project in its own files, verified across restarts).',
+    status: 'DONE',
   },
   {
     id: 'M4',
     scope: 'Identity service (`aineb-idsvc`) project-scoped grants + OAuth/DPoP platform agent project mapping',
-    doneWhen: 'Passes are only issued under an `agent_prefix` of a project the human holds a grant in.',
-    status: 'PLANNED',
+    doneWhen: 'Done: `results/v2_project_grants_results.json` 18/18 (passes only inside a person’s projects) and `results/v2_platform_projects_results.json` 8/8 (platform agents in a project).',
+    status: 'DONE',
   },
   {
     id: 'M5',
     scope: '9 project-scoped Console screens (`#/p/finance/live` switcher, Projects & Requests, Routes + Diff Risk, People, Keys, Baseline)',
-    doneWhen: 'Test 22 Playwright end-to-end flow passes on both desktop and phone viewports.',
-    status: 'PLANNED',
+    doneWhen: 'Done (commit `25808a1`): the console’s Projects screens, behind `CONSOLE_PROJECTS`; the repo says they were tested separately in a browser.',
+    status: 'DONE',
   },
   {
     id: 'M6',
     scope: 'Zero-disruption upgrade path (`gateway.json` -> project `default`) + production cross-project canary attack round',
-    doneWhen: 'An upgraded v1 trial behaves identically until a second project is created, and cross-project attack round alerts on any leak.',
-    status: 'PLANNED',
+    doneWhen: 'Done: `results/v2_upgrade_results.json` 7/7 (upgrading a v1 deployment, and the cross-project attack round).',
+    status: 'DONE',
   },
   {
     id: 'M7',
     scope: 'Google Cloud lab: `finance` + `support` across two gateways, fault soak, and live cross-project attack runner',
-    doneWhen: 'All 22 isolation tests pass on GCP lab, results committed, and branch `v2` merges into `main`.',
-    status: 'PLANNED',
+    doneWhen: 'Done: `results/v2_projects_lab_results.json` 54/54 on separate Google Cloud VMs (1,097 s, 7,972 cross-project attempts all 404); branch `v2` merged into `main` by PR #30 on 12 December.',
+    status: 'DONE',
   },
 ];
 
