@@ -52,7 +52,7 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
   };
 
   const tabs: Array<{ id: BlueprintTab; label: string }> = [
-    { id: 'evidence', label: '01. Verified Evidence (Phases 7–22 + v2)' },
+    { id: 'evidence', label: '01. Verified Evidence (Phases 7–33 + v2)' },
     { id: 'mapping', label: '02. Bivalve vs. AINEB & Sitemap' },
     { id: 'roadmap', label: '03. v2 Projects (M1–M7) & P0–P2 Roadmap' },
     { id: 'visual', label: '04. Drafting-Paper System' },
@@ -65,14 +65,14 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
           <div>
             <div className="font-mono-tech text-xs text-[var(--muted)]">
-              Engineering Audit · Repo: muhammedimrans/Costorah_AINEB (Phases 1–22 + PR #24–29 + v2 M1 9c2219f5)
+              Engineering Audit · Repo: muhammedimrans/Costorah_AINEB (Phases 1–33 + v2 M1–M7 · main aaf4776, 21 Dec 2026)
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ink)] mt-1 text-balance">
               Costorah AINEB Evidence Matrix &amp; Architecture Spec
             </h1>
             <p className="text-sm text-[var(--muted)] mt-1 max-w-3xl">
               {renderInlineRichText(
-                'Every verified Phases 7–22 measurement plus **Costorah v2: Projects** (`aineb-projects` M1 built on branch `v2`, 48/48 tests), real multi-zone GCP VMs (4,315 req/s ILB, 56/56 Raft+FROST, 26/26 WAN), Kernel C6, GKE Tetragon 1.8.0, OpenSSL 3.5.10 PQ, Google+SPIRE, OPA AuthZEN, Envoy 1.31.0, Meta Llama Prompt Guard 2, Cloudflare-Tunnel & phone-ready Console, and remaining open items.'
+                'Every verified Phases 7–33 measurement plus **Costorah v2: Projects** (M1–M7 merged to `main` by PR #30, Google Cloud lab 54/54), real multi-zone GCP VMs (4,315 req/s ILB, 56/56 Raft+FROST, 26/26 WAN), Kernel C6, GKE Tetragon 1.8.0, OpenSSL 3.5.10 PQ, Google+SPIRE, OPA AuthZEN, Envoy 1.31.0, Meta Llama Prompt Guard 2, Cloudflare-Tunnel & phone-ready Console, and remaining open items.'
               )}
             </p>
           </div>
@@ -314,11 +314,11 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
                 <AlertTriangle className="h-5 w-5 text-[var(--rust)] shrink-0 mt-0.5" />
                 <div>
                   <h2 className="font-display text-lg font-bold text-[var(--ink)]">
-                    Remaining Open Items (After Phase 22 Closed Multi-VM, GKE &amp; Live Integrations)
+                    Remaining Open Items (As of 21 December 2026, After Phases 22–33)
                   </h2>
                   <p className="text-xs text-[var(--ink-2)] mt-1">
                     {renderInlineRichText(
-                      'Phase 22 verified multi-zone GCP, US↔Mumbai WAN, Redis failover, GCP ILB, dual-stack C6, OpenSSL 3.5 PQ, GKE Tetragon, Google OIDC + SPIRE, OPA AuthZEN, Envoy 1.31, and Prompt Guard 2. Only the genuinely open items below remain.'
+                      'Phase 22 verified multi-zone GCP, US↔Mumbai WAN, Redis failover, GCP ILB, dual-stack C6, OpenSSL 3.5 PQ, GKE Tetragon, Google OIDC + SPIRE, OPA AuthZEN, Envoy 1.31, and Prompt Guard 2; Phases 23–33 added live Entra ID, passkey approvals, revocation on change, Redis TLS, streaming, KMS support (stand-ins) and an internal security audit. The items below are still open.'
                     )}
                   </p>
                 </div>
@@ -419,14 +419,14 @@ export const BlueprintSpecView: React.FC<BlueprintSpecViewProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-3">
                 <div>
                   <div className="font-mono-tech text-[11px] font-semibold text-[var(--muted)]">
-                    Active Feature Direction · Branch v2 · Approved Design (docs/design/v2-projects.md)
+                    Shipped Feature · Merged to main (PR #30, 12 Dec) · Design: docs/design/v2-projects.md
                   </div>
                   <h2 className="font-display text-lg font-bold text-[var(--ink)] mt-0.5">
-                    Costorah v2: Projects Milestones (M1 Built 48/48 · 22 Merge Isolation Tests)
+                    Costorah v2: Projects Milestones (M1–M7 Done · Google Cloud Lab 54/54)
                   </h2>
                 </div>
                 <span className="font-mono-tech text-[11px] font-bold text-[var(--green-3)] shrink-0">
-                  M1 DONE (9c2219f5) · M2–M7 Next
+                  M1–M7 DONE · on main
                 </span>
               </div>
               <table className="w-full text-left border-collapse text-xs">

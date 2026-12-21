@@ -507,9 +507,9 @@ test('Costorah v2: Projects diff-risk, role approval rules, and 5 gateway isolat
   assert.ok(getEasyLabExplanation(releaseScope).headline.toLowerCase().includes('release'));
 });
 
-test('Easy Mode provides 100% coverage for all 10 modules, 27 lessons, steps, and Lab verdicts', () => {
-  assert.equal(COURSE_MODULES.length, 10);
-  assert.equal(ALL_LESSONS.length, 27);
+test('Easy Mode provides 100% coverage for all 11 modules, 32 lessons, steps, and Lab verdicts', () => {
+  assert.equal(COURSE_MODULES.length, 11);
+  assert.equal(ALL_LESSONS.length, 32);
 
   for (const mod of COURSE_MODULES) {
     const summary = EASY_MODULE_SUMMARIES[mod.id];

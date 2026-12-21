@@ -97,8 +97,8 @@ aineb-projects /etc/aineb/projects.json
         detail: 'Tests 1–5 Rust unit/property, 6–15 real gateway/Redis/RA integration, 16–22 API & Playwright E2E — plus canary agents continuously probing cross-project routes, approvals & blocks in prod.',
       },
       {
-        label: 'Milestones `M1–M7` on `v2`',
-        detail: '`M1` Done (`aineb-projects`, `48/48`), `M2` Gateway isolation, `M3` Per-project audit chains, `M4` `idsvc` project grants, `M5` 9 Console screens (phone-ready), `M6` Upgrade + attack round, `M7` GCP multi-GW soak.',
+        label: 'Milestones `M1–M7` (all on `main`, PR #30)',
+        detail: '`M1` `aineb-projects` `48/48`, `M2` gateway `34/34` + push `19/19`, `M3` per-project logs `13/13`, `M4` grants `18/18` + platform `8/8`, `M5` Console Projects screens, `M6` upgrade + attack round `7/7`, `M7` GCP lab `54/54` (7,972 cross-project attempts, all 404).',
       },
     ],
   },
@@ -564,9 +564,9 @@ SEC("cgroup/sock_create") int sct(struct bpf_sock *sk)       { return is_confine
   {
     id: 'kms-action-receipts',
     category: 'Receipts & Envoy',
-    title: 'Tamper-Evident KMS Action Receipts (11/11 Checks)',
+    title: 'Tamper-Evident Signed Action Receipts (11/11 Checks)',
     summary:
-      'Cryptographic proof of what was authorized (action + delegation + taint/mode), signed by a dedicated KMS/HSM key — never Envoy’s TLS key.',
+      'Cryptographic proof of what was authorized (action + delegation + taint/mode), signed by a dedicated Ed25519 audit key — never Envoy’s TLS key. The audit key is a file today; Phase 32 KMS support covers only the identity-service and authority keys (stand-ins).',
     code: `{
   "domain": "aineb-receipt-v1\\0",
   "seq": 1048,
@@ -575,7 +575,7 @@ SEC("cgroup/sock_create") int sct(struct bpf_sock *sk)       { return is_confine
   "human": "alice.chen@corp.example",
   "decision": "StepUp",
   "detail_hmac": "hmac-sha256(per_tenant_key, canonical_detail)",
-  "kms_key": "kms://hsm-ed25519-audit-k3"
+  "sig": "<Ed25519 signature by the gateway audit key (file)>"
 }`,
     bullets: [
       {

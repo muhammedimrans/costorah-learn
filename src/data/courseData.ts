@@ -1,3 +1,4 @@
+import { MODULE_PHASES_23_TO_33 } from './courseDataPhases23to33';
 import type { CourseModule, Lesson } from '../types/aineb';
 
 export const COURSE_MODULES: CourseModule[] = [
@@ -1767,13 +1768,13 @@ if (bpf_map_lookup_elem(&confined, &id)) {
         totalInModule: 2,
         title: 'Canaries, Honeypot Sink & Signed Receipts',
         subtitle:
-          'Catching encoded canary leaks with near-zero false positives, trapping exfiltrators in a Honeypot Sink, and chaining KMS/HSM receipts.',
+          'Catching encoded canary leaks with near-zero false positives, trapping exfiltrators in a Honeypot Sink, and chaining signed action receipts.',
         durationMin: 6,
         level: 'Verified Core',
         objectives: [
           'Catch raw, base64 (including blob=<base64>), hex, and URL-encoded canary exfiltration',
           'Divert tripped sessions into a Honeypot Sink with fake 200 responses and zero real upstream calls',
-          'Sign hash-chained action receipts with a dedicated KMS/HSM Ed25519 key and per-tenant keyed HMAC',
+          'Sign hash-chained action receipts with a dedicated Ed25519 audit key (a file today, not a KMS/HSM) and per-tenant keyed HMAC',
         ],
         steps: [
           {
@@ -1853,12 +1854,12 @@ if (bpf_map_lookup_elem(&confined, &id)) {
           },
           {
             number: 2,
-            shortLabel: 'KMS Action Receipts',
+            shortLabel: 'Signed Action Receipts',
             stageTag: '11/11 Audit Checks',
             stageTone: 'green',
-            heading: 'Hash-chained action receipts with KMS keys & per-tenant HMAC',
+            heading: 'Hash-chained action receipts with a dedicated audit key & per-tenant HMAC',
             paragraphs: [
-              'Receipts prove **what was authorized** (action + delegation chain + session taint/mode), never just "input looked safe." Crucially, receipts are signed with a dedicated **KMS/HSM Ed25519 key** — never Envoy’s TLS key — using domain tag `aineb-receipt-v1\\0`.',
+              'Receipts prove **what was authorized** (action + delegation chain + session taint/mode), never just "input looked safe." Crucially, receipts are signed with a dedicated **Ed25519 audit key** — never Envoy’s TLS key — using domain tag `aineb-receipt-v1\\0`. That key is still **a file** on the gateway host: Phase 32 added cloud KMS support only for the identity-service and revocation-authority keys (tested against stand-ins), and the engine README lists the audit, MAC, canary and honey keys as files.',
               'Sensitive details use **per-tenant keyed HMAC** (fixing the dictionary-guessing vulnerability of unsalted hashes). Hash chaining (`prev`) plus periodic Merkle checkpoints detect edits, deletes, inserts, reorders, and truncations (**11/11 audit checks**, **69/69 total Phase 8 checks**).',
             ],
             codeSnippet: `{
@@ -1868,7 +1869,7 @@ if (bpf_map_lookup_elem(&confined, &id)) {
   "decision": "Sink",
   "mode_after": "Quarantine",
   "detail_hmac": "hmac-sha256(tenant_key, payload)",
-  "sig_key": "kms://hsm-ed25519-audit-k3"
+  "sig": "<Ed25519 signature by the gateway audit key (file)>"
 }`,
             callout: {
               kind: 'trade-off',
@@ -1876,13 +1877,13 @@ if (bpf_map_lookup_elem(&confined, &id)) {
               body: 'Check AU9 explicitly documents that records written *after* the newest signed checkpoint remain unprotected against tail truncation until the next external checkpoint is anchored.',
             },
             changes: [
-              'Dedicated KMS/HSM Ed25519 key separated from Envoy TLS key',
+              'Dedicated Ed25519 audit key separated from Envoy TLS key (file-held; HSM/KMS custody for it is still open)',
               'Per-tenant keyed HMAC replaces unsalted hashes',
               '69/69 Phase 8 checks + 23/23 Phase 8 mutations killed',
             ],
             unlockedObjectiveIndices: [0, 1, 2],
             metrics: [
-              { id: 'key', label: 'Signing Key', value: 'KMS/HSM Ed25519', changed: true, tone: 'positive' },
+              { id: 'key', label: 'Signing Key', value: 'Ed25519 Audit Key (File)', changed: true, tone: 'positive' },
               { id: 'priv', label: 'Detail Privacy', value: 'Keyed HMAC', changed: true, tone: 'positive' },
               { id: 'p8', label: 'Phase 8 Suite', value: '69 / 69 Pass', changed: true, tone: 'positive' },
               { id: 'mut', label: 'Extras Mutations', value: '23 / 23 Killed', changed: true, tone: 'positive' },
@@ -1899,8 +1900,8 @@ if (bpf_map_lookup_elem(&confined, &id)) {
               },
               {
                 id: 'kms',
-                label: 'KMS / HSM',
-                sublabel: 'Ed25519 + tenant HMAC',
+                label: 'Audit Signing Key',
+                sublabel: 'Ed25519 (file) + tenant HMAC',
                 kind: 'vault',
                 tone: 'violet',
                 x: 395,
@@ -1926,7 +1927,7 @@ if (bpf_map_lookup_elem(&confined, &id)) {
             ],
             legend: [
               { kind: 'request', label: 'Authorized decision record' },
-              { kind: 'control', label: 'HSM-signed hash-chained receipt' },
+              { kind: 'control', label: 'Signed hash-chained receipt (file-held audit key)' },
             ],
           },
         ],
@@ -2374,6 +2375,7 @@ if (bpf_map_lookup_elem(&confined, &id)) {
             paragraphs: [
               'Phases 12–19 closed almost every architecture gap from the early roadmap: hybrid PQ TLS (`X25519MLKEM768`), 3-node Raft + FROST 2-of-3 `aineb-ra`, `aineb-idsvc` with real SPIRE 1.11, Coraza CRS v4 WAF, MCP tool pinning, Biscuit sub-agent delegation, `aineb-run` rootless confinement, Merkle witnesses + ML-DSA-65, SSF lifecycle + discovery, held-out InjecAgent/BIPIA eval, SaaS platform tiers, 7-host network lab + 200k-input fuzzing, Management API, Console v1, and Setup Wizard.',
               'Yet `research/evidence/README.md` keeps **exact remaining boundaries** visible: **(1) One VM** (Phase 17 emulated 7 hosts via netns + user-space delay; no separate machines, WAN, clock skew, or multi-day soak); **(2) File-based keys & FROST shares** (no HSM/KMS); **(3) Local OIDC/SSF stand-ins** (no live Entra/Okta tenant yet); **(4) Self-hosted transparency log & `ml-dsa` 0.1 crate** (no Rekor v2 or outside audit); **(5) Console** does not yet approve from a phone/WebAuthn security key or edit routes in-UI; **(6) Live IPv6 wire run** & third-party penetration test remain open.',
+              '**Update, 21 December 2026:** since this list was written, Phase 22 ran separate Google Cloud VMs, cross-zone Redis and live IPv6; Phase 23 a live Entra ID tenant (13/13); Phase 27 passkey approvals in the console (44/44); Phase 32 cloud KMS support for two signing keys (stand-ins only). Still open: an outside penetration test, live KMS and hardware custody for the other keys, live Okta, in-console route editing, and soaks longer than 24 hours. Module 11 has the details.',
             ],
             callout: {
               kind: 'warning',
@@ -2383,9 +2385,9 @@ if (bpf_map_lookup_elem(&confined, &id)) {
             unlockedObjectiveIndices: [0, 1, 2],
             metrics: [
               { id: 'closed', label: 'Phases 1–19', value: 'Built & Tested', tone: 'positive' },
-              { id: 'vm', label: 'Real Multi-Host', value: 'Still Open', tone: 'warning' },
-              { id: 'hsm', label: 'HSM / Live IdP', value: 'Still Open', tone: 'warning' },
-              { id: 'webauthn', label: 'WebAuthn Key UI', value: 'Still Open', tone: 'warning' },
+              { id: 'vm', label: 'Real Multi-Host', value: 'Done in Ph22', tone: 'positive' },
+              { id: 'hsm', label: 'HSM / Live IdP', value: 'KMS Stand-In · Entra Live', tone: 'warning' },
+              { id: 'webauthn', label: 'WebAuthn Key UI', value: 'Passkeys (Ph27)', tone: 'positive' },
             ],
             nodes: [
               {
@@ -2511,7 +2513,7 @@ if (bpf_map_lookup_elem(&confined, &id)) {
             stageTone: 'sky',
             heading: 'What remains for full production rollout',
             paragraphs: [
-              'With the engine, management API, web console, setup wizard, and Sigstore-signed container images all built, the final frontier is field hardening on real infrastructure: **separate physical/cloud VMs** with real WAN latency and NTP clock skew, **HSM/KMS-backed keys and FROST shares**, **live Entra ID / Okta tenants** for OIDC + SSF + ID-JAG, **external Rekor v2 / third-party witnesses**, **phone/WebAuthn security-key approvals** in Console, **in-console route/WAF editing**, and an **independent third-party penetration test**.',
+              'With the engine, management API, web console, setup wizard, and Sigstore-signed container images all built, the final frontier is field hardening on real infrastructure: **separate physical/cloud VMs** with real WAN latency and NTP clock skew, **HSM/KMS-backed keys and FROST shares**, **live Entra ID / Okta tenants** for OIDC + SSF + ID-JAG, **external Rekor v2 / third-party witnesses**, **phone/WebAuthn security-key approvals** in Console, **in-console route/WAF editing**, and an **independent third-party penetration test**. **Update, 21 December 2026:** separate cloud VMs (Phase 22), a live Entra ID tenant (Phase 23), passkey approvals (Phase 27) and KMS support for two keys (Phase 32, stand-ins) are now done; live KMS, live Okta, Rekor v2, in-console editing and the outside pen test are still open (see Module 11).',
               'Continue into **Module 07** and **Module 08** to inspect every Phase 12–19 mechanism and its measured test results in detail.',
             ],
             changes: [
@@ -2522,8 +2524,8 @@ if (bpf_map_lookup_elem(&confined, &id)) {
             metrics: [
               { id: 'bench', label: 'Eval Corpora', value: 'AgentDojo+BIPIA', changed: true, tone: 'positive' },
               { id: 'pq', label: 'PQ Delivered', value: 'ML-KEM + ML-DSA', changed: true, tone: 'positive' },
-              { id: 'hsm', label: 'Key Custody', value: 'HSM / KMS Next', changed: true, tone: 'warning' },
-              { id: 'pen', label: 'External Audit', value: 'Pen Test Next', changed: true, tone: 'warning' },
+              { id: 'hsm', label: 'Key Custody', value: 'KMS Stand-Ins (Ph32)', changed: true, tone: 'warning' },
+              { id: 'pen', label: 'External Audit', value: 'Pen Test Still Open', changed: true, tone: 'warning' },
             ],
             nodes: [
               {
@@ -4371,7 +4373,7 @@ common_http_protocol_options: { idle_timeout: 1s }
         objectives: [
           'Explain the 5 Costorah v2 roles (Company admin, Owner, Project admin, Approver, Member) and why rule-writing and action-approving stay strictly separate',
           'Trace the project lifecycle (Requested -> Active empty/closed -> Archived) and diff-computed route risk (`Tightens`, `Loosens`, `High`) with two-person review and watch-only rollout',
-          'Summarize the latest `main` engineering updates (PR #24–#29): Cloudflare Pages public site, Cloudflare Tunnel cookie/password hardening, unified `/login`, and zero-sideways-scroll mobile Console layout',
+          'Summarize the `main` engineering updates of 11 December (PR #24–#29): Cloudflare Pages public site, Cloudflare Tunnel cookie/password hardening, unified `/login`, and zero-sideways-scroll mobile Console layout',
         ],
         steps: [
           {
@@ -4530,15 +4532,15 @@ Requested ──(company admin approves)──▶ Active (0 routes, closed) ─�
         moduleTitle: 'Costorah v2: Projects & Isolation',
         lessonIndexInModule: 2,
         totalInModule: 2,
-        title: 'Gateway Project Isolation, `aineb-projects` (M1 Built) & 22 Proof Tests',
+        title: 'Gateway Project Isolation, `aineb-projects` & Milestones M1–M7 (Merged to `main`)',
         subtitle:
-          'How gateways enforce isolation independently of control-plane bugs (`(project, prefix)` routing, connect-time DNS rebinding defense, per-project audit chains) plus M1 (`48/48` tests on branch `v2`) and M1–M7.',
+          'How gateways enforce isolation independently of control-plane bugs (`(project, prefix)` routing, connect-time DNS rebinding defense, per-project audit chains), the seven milestones (all on `main` since PR #30, 12 December) and the 54/54 Google Cloud lab.',
         durationMin: 7,
         level: 'Kernel & Frontier',
         objectives: [
           'Trace how the gateway enforces project isolation independently (`agent_prefix` -> `NoProject`, `(project, prefix)` per-route upstreams, connect-time SSRF/DNS rebinding guard, company baseline "stricter wins", scoped release keys)',
-          'Inspect the live M1 implementation on branch `v2` (`9c2219f5`): `aineb-projects` (`127.0.0.1:7300`), hash-chained `projects.log`, `404` non-member concealment, `aineb_pk_` keys, and `48/48` passing tests',
-          'Track the 22 isolation proof tests (`finance` vs `support`), production cross-project attack runner, zero-disruption `default` upgrade path, and M1–M7 merge gates',
+          'Inspect the M1 projects service (`9c2219f5`): `aineb-projects` (`127.0.0.1:7300`), hash-chained `projects.log`, `404` non-member concealment, `aineb_pk_` keys, and `48/48` passing tests',
+          'Read the M2–M7 results (gateway 34/34, push 19/19, logs 13/13, grants 18/18, platform 8/8, upgrade 7/7) and the Google Cloud lab (54/54, 7,972 cross-project attempts all refused)',
         ],
         steps: [
           {
@@ -4615,13 +4617,13 @@ let d = apply_company_baseline(base, r, pass);                 // stricter one A
           },
           {
             number: 2,
-            shortLabel: 'M1 Built (48/48) & M1–M7',
-            stageTag: 'v2 M1 Done · 48/48',
+            shortLabel: 'M1–M7 Done & GCP Lab',
+            stageTag: 'v2 on main · 54/54 Lab',
             stageTone: 'violet',
-            heading: '`aineb-projects` M1 built on branch `v2` (48/48 tests) & M1–M7 proof plan',
+            heading: '`aineb-projects` (M1) and Milestones M2–M7, merged to `main` on 12 December',
             paragraphs: [
-              '**Milestone M1 is already built and verified on branch `v2` (commit `9c2219f5`, `aineb/docs/projects-service.md`)**: `aineb/src/projects.rs` (+639 lines), `aineb/src/projects_svc.rs` (+1,009 lines), and the compiled **`aineb-projects`** binary (`127.0.0.1:7300`) serve `/v1/projects` over an append-only SHA-256 hash-chained `<state_dir>/projects.log` (replayed and verified on startup — any edit, cut, or reorder stops the service). People authenticate only via the Console’s ≥32-char service token + `x-aineb-actor`/`x-aineb-groups` headers (missing token -> `401`); automation uses project-scoped keys (`aineb_pk_<id>_<secret>`, SHA-256 stored, `read`/`propose` scopes only, ≤90 days, never `approve`/members -> `403`); outsiders get **`404`** on reads and writes so project names never leak. **All 48 / 48 M1 tests pass** (`results/v2_projects_results.json`, covering design tests 1–5, 16, 18–21, stale change detection, rollback, upstreams, keys, and tampered log refusal).',
-              'Branch `v2` merges to `main` only after **all 22 isolation tests** (`finance` vs `support` — 5 Rust unit/property tests, 10 real-gateway integration tests, and 7 API + Playwright E2E tests) plus a production **cross-project canary attack round** pass across **Milestones M2–M7**: M2 Gateway project table & SSRF connect check, M3 Per-project audit chains, M4 Identity service project grants, M5 9 Console screens (desktop + phone), M6 Seamless upgrade (`gateway.json` -> project `default` with zero disruption until a second project is created), and M7 Google Cloud multi-gateway soak.',
+              '**Milestone M1 (commit `9c2219f5`, `aineb/docs/projects-service.md`)** came first: `aineb/src/projects.rs` (+639 lines), `aineb/src/projects_svc.rs` (+1,009 lines), and the compiled **`aineb-projects`** binary (`127.0.0.1:7300`) serve `/v1/projects` over an append-only SHA-256 hash-chained `<state_dir>/projects.log` (replayed and verified on startup — any edit, cut, or reorder stops the service). People authenticate only via the Console’s ≥32-char service token + `x-aineb-actor`/`x-aineb-groups` headers (missing token -> `401`); automation uses project-scoped keys (`aineb_pk_<id>_<secret>`, SHA-256 stored, `read`/`propose` scopes only, ≤90 days, never `approve`/members -> `403`); outsiders get **`404`** on reads and writes so project names never leak. **All 48 / 48 M1 tests pass** (`results/v2_projects_results.json`, covering design tests 1–5, 16, 18–21, stale change detection, rollback, upstreams, keys, and tampered log refusal).',
+              '**Milestones M2–M7 are built, and branch `v2` merged into `main` on 12 December (PR #30).** Results: **M2** projects on the gateway **34/34** and signed bundle push with hidden bodies **19/19**; **M3** one log per project **13/13**; **M4** passes only inside a person’s projects **18/18** and platform agents in a project **8/8**; **M5** the console’s Projects screens (tested in a browser); **M6** upgrade from v1 plus the cross-project attack round **7/7**. **M7** ran two projects across two gateways on separate Google Cloud VMs with faults (`results/v2_projects_lab_results.json`, **54/54**, 1,097 s): **7,972 cross-project attempts were all refused with 404**, and control-plane faults cost the data plane 0 errors in 15,600 requests. The lab used a stand-in identity provider with revocation switched off; an approval is single-use per gateway process, not across gateways.',
             ],
             callout: {
               kind: 'good-to-know',
@@ -4631,9 +4633,9 @@ let d = apply_company_baseline(base, r, pass);                 // stricter one A
             unlockedObjectiveIndices: [1, 2],
             metrics: [
               { id: 'm1', label: 'v2 M1 Suite', value: '48 / 48 Pass', changed: true, tone: 'positive' },
-              { id: 't22', label: 'Isolation Proof', value: '22 Merge Tests', changed: true, tone: 'positive' },
+              { id: 't22', label: 'GCP Lab (M7)', value: '54 / 54 Pass', changed: true, tone: 'positive' },
               { id: 'k404', label: 'Outsider Leak', value: '404 Not 403', changed: true, tone: 'positive' },
-              { id: 'm7', label: 'v2 Roadmap', value: 'M1 Done · M2–M7', changed: true, tone: 'positive' },
+              { id: 'm7', label: 'v2 Milestones', value: 'M1–M7 on main', changed: true, tone: 'positive' },
             ],
             nodes: [
               {
@@ -4668,7 +4670,7 @@ let d = apply_company_baseline(base, r, pass);                 // stricter one A
               {
                 id: 'm27',
                 label: 'GW + idsvc (M2–M7)',
-                sublabel: 'scoped release key · GCP soak',
+                sublabel: 'merged PR #30 · GCP lab 54/54',
                 kind: 'gateway',
                 tone: 'green',
                 x: 650,
@@ -4689,6 +4691,7 @@ let d = apply_company_baseline(base, r, pass);                 // stricter one A
       },
     ],
   },
+  MODULE_PHASES_23_TO_33,
 ];
 
 export const ALL_LESSONS: Lesson[] = COURSE_MODULES.flatMap((m) => m.lessons);

@@ -42,7 +42,7 @@ export const CheatsheetsView: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
           <div>
             <div className="font-mono-tech text-xs text-[var(--muted)]">
-              Field Reference · Costorah AINEB (Phases 7–22 + v2 Projects M1 Verified)
+              Field Reference · Costorah AINEB (Phases 7–22 + v2 Projects M1–M7)
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ink)] mt-1 text-balance">
               v2 Projects, Cloud HA, Integrations, MCP &amp; Kernel Cheatsheets

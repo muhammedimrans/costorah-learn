@@ -121,7 +121,7 @@ export const CONSOLE_UI_SCREENS: ConsoleScreenItem[] = [
       'Surfaces exact SPIFFE workload IDs and scoped route prefixes (/pay, /files) per agent card.',
       'Block writes to durable blocks.json before enforcing 401 BlockedAgent, distinct from permanent fleet-wide revocation.',
     ],
-    relatedLessonSlug: 'server-side-taint-risk',
+    relatedLessonSlug: 'taint-ifc-risk-state-machine',
     relatedLessonLabel: 'Module 05 · Server-Side Taint & Graduated Risk',
   },
   {
@@ -160,7 +160,7 @@ export const CONSOLE_UI_SCREENS: ConsoleScreenItem[] = [
     easySummary:
       'Whenever an AI agent tries to move money or perform an action that cannot be undone, the gateway pauses it here so an authorized human can read the exact request and approve or deny it.',
     technicalSummary:
-      'Cryptographically bound step-up approval inbox (/v1/approvals): displays exact method, route, JSON payload (POST /pay {"to":"acme-supplies","amount":1200}), delegating user, TTL countdown (12 min left), and enrolled hardware/key approvers (priya-phone). Admin bearer tokens cannot approve — only the approver’s own Ed25519 key can sign.',
+      'Cryptographically bound step-up approval inbox (/v1/approvals): displays exact method, route, JSON payload (POST /pay {"to":"acme-supplies","amount":1200}), delegating user, TTL countdown (12 min left), and enrolled hardware/key approvers (priya-phone). Admin bearer tokens cannot approve — only the approver’s own Ed25519 key can sign. Since Phase 27 (16 December) the same page also approves with a passkey (WebAuthn, one tap, single use) and has a Passkeys tab; since PR #66/#67 (20 December) held requests can also alert approvers on Slack, Teams, ntfy, e-mail, a signed webhook or a phone (Web Push). This screenshot predates both.',
     highlightsEasy: [
       'Shows the exact recipient and dollar amount before anyone approves a money-moving call.',
       'Clear safety rule at the top: only an enrolled approver’s own key can approve, while any operator can deny.',
@@ -170,8 +170,9 @@ export const CONSOLE_UI_SCREENS: ConsoleScreenItem[] = [
       'Separates Waiting (2) and Decided (0) queues with explicit effect tagging ("moves money").',
       'Enforces cryptographic separation of duties: /v1/approvals/{id}/approve rejects admin bearer tokens without a valid Ed25519 signature over action hash, session, and taint epoch.',
       'Tracks enrolled approver keys directly in the summary bar (e.g., 1 enrolled: priya-phone).',
+      'Phase 27 adds passkey approval: the device signs SHA-256 of the exact approval body (action hash, session, taint epoch, approver, expiry, nonce); tested with a virtual authenticator only, gateway-level approvers only.',
     ],
-    relatedLessonSlug: 'server-side-taint-risk',
+    relatedLessonSlug: 'taint-ifc-risk-state-machine',
     relatedLessonLabel: 'Module 05 · Step-Up Approvals & Taint',
   },
   {
@@ -185,7 +186,7 @@ export const CONSOLE_UI_SCREENS: ConsoleScreenItem[] = [
     easySummary:
       'The clean entry screen for the AINEB Console. Your account role automatically controls whether you can only watch live traffic or actively block and manage agents.',
     technicalSummary:
-      'Token-isolated Console v1 authentication entry supporting local console password for ./trial.sh and OIDC/Entra/Okta group-to-role mapping for Viewer (GET-only) vs. Admin tokens, keeping bearer credentials isolated server-side behind HttpOnly session cookies.',
+      'Token-isolated Console v1 authentication entry supporting local console password for ./trial.sh and OIDC/Entra/Okta group-to-role mapping for Viewer (GET-only) vs. Admin tokens, keeping bearer credentials isolated server-side behind HttpOnly session cookies. With `CONSOLE_OIDC` set the password becomes emergency access (hidden behind a link, logged as `emergency_sign_in`). An SSO-first page with one button per provider was merged on 18 December (PR #65) but stays dormant until the server half is built, so this is still the page people see.',
     highlightsEasy: [
       'Clean sign-in experience explaining immediately that every agent action is tied to a real person.',
       'Read-only viewers and administrators get automatic permissions based on their company group.',
